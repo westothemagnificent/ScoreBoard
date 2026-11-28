@@ -38,7 +38,7 @@ public partial class ScoreBoard : Panel {
 
     private Team team2UI;
 
-    private PackedScene teamMurcuryScene;
+    private PackedScene teamMercuryScene;
     private PackedScene teamVenusScene;
     private PackedScene teamJupiterScene;
     private PackedScene teamSaturnScene;
@@ -95,7 +95,7 @@ public partial class ScoreBoard : Panel {
 
     public override void _Ready() {
 
-        teamMurcuryScene = ResourceLoader.Load<PackedScene>("res://scenes/team_mercury.tscn");
+        teamMercuryScene = ResourceLoader.Load<PackedScene>("res://scenes/team_mercury.tscn");
         teamVenusScene = ResourceLoader.Load<PackedScene>("res://scenes/team_venus.tscn");
         teamJupiterScene = ResourceLoader.Load<PackedScene>("res://scenes/team_jupiter.tscn");
         teamSaturnScene = ResourceLoader.Load<PackedScene>("res://scenes/team_saturn.tscn");
@@ -148,8 +148,8 @@ public partial class ScoreBoard : Panel {
         PackedScene scene = null;
 
         switch (pTeam) {
-            case AllTeams.MURCURY:
-                scene = teamMurcuryScene;
+            case AllTeams.MERCURY:
+                scene = teamMercuryScene;
                 break;
     
             case AllTeams.VENUS:

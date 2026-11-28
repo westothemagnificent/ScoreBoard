@@ -1,13 +1,22 @@
 using System;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace MissionToMarsCommon;
 
 public static class NetworkObjectManager {
 
+    // consts
+    
+    public const uint ALWAYS_INVALID_ID = 0;
+    public const uint STARTING_ID = ALWAYS_INVALID_ID + 1;
+
     // vars
 
-    private List<RegisteredNetworkable> networkables = new List<RegisteredNetworkable>();
-    private uint idCounter = 1;
+    private static Dictionary<uint, Type> networkables = new Dictionary<uint, Type>();
+
+    // Starts at 1. So 0 is used for invalid
+    private static uint idCounter = STARTING_ID; // 1
 
     ////////////////////////////////////////////////////////
 
@@ -15,54 +24,100 @@ public static class NetworkObjectManager {
         // Add networkable objects here
         // DO NOT REORDER REGISTER CALLS
 
+        Console.WriteLine("Beginning networkable registration...");
+        Console.WriteLine($"NOTE: Networkable ids start at {STARTING_ID}");
 
+        register<ScorePayload>();
+
+        Console.WriteLine($"All networkable registration completed! Registry contains: {idCounter - 1} networkables.");
     }
 
     ////////////////////////////////////////////////////////
     
     // functions
 
-    public void register<T>() {
+    public static bool register<T>() where T : struct, INetworkable {
         Type type = typeof(T);
 
-        networkables.Add(new RegisteredNetworkable(p));
-        idCounter++;
-    }
+        // Hard fail
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) {
+            Console.Error.WriteLine($"Networkable: ({type.FullName}) can not contain managed data");
+            Environment.Exit(3);
+            return default;
+        }
 
-    // FIXME: Implement
-    public bool isTypeNetworkable(Type pType) {
+        // Hard fail
+        if (networkables.ContainsValue(type)) {
+            Console.Error.WriteLine($"Networkable: ({type.FullName}) is already registered");
+            Environment.Exit(3);
+            return default;
+        }
+
+        // Hard fail
+        if (idCounter == uint.MaxValue) {
+            Console.Error.WriteLine("Networkable ID counter exhausted. This is not user error instead there are too many Networkables registered for a uint to handle...");
+            Environment.Exit(3);
+            return default;
+        }
+
+        T.__networkableId = idCounter;
+        networkables.Add(idCounter, type);
+
+        Console.WriteLine($"Registered networkable: {type.FullName} at id {idCounter}");
+        
+        idCounter++;
+
         return true;
     }
 
-    public bool isTypeNetworkable<T>() {
-        return isTypeNetworkable(typeof(T));
+    public static bool isNetworkable(Type pType) {
+        if (!isRawTypeNetworkable(pType)) { return false; }
+        if (!isNetworkableIdValid(getNetworkableId(pType))) { return false; }
+
+        return true;
     }
 
-    public bool isTypeNetworkable<T>() {
-        return getNetworkableById(typeof(T)) != null;
+    public static bool isNetworkable<T>() where T : struct, INetworkable {
+        if (!isRawTypeNetworkable<T>()) { return false; }
+        if (!isNetworkableIdValid(getNetworkableId<T>())) { return false; }
+
+        return true;
     }
 
-    public RegisteredNetworkable getNetworkableById(uint pId) {
-        if (pId > networkables.Count - 1) { return null; }
+    public static Type getNetworkableType(uint pId) {
+        if (!isNetworkableIdValid(pId)) { return null; }
 
         return networkables[pId];
     }
 
-    public int getNetworkableId(RegisteredNetworkable pType) {
-        return pType?.id ?? 0;
+    public static uint getNetworkableId(Type pType) {
+        if (pType == null) return ALWAYS_INVALID_ID;
+
+        PropertyInfo member = pType.GetProperty(nameof(INetworkable.__networkableId), BindingFlags.Public | BindingFlags.Static);
+        return (uint) (member?.GetValue(null) ?? ALWAYS_INVALID_ID);
     }
 
-    private class RegisteredNetworkable {
-        public Type type;
-        public uint id;
+    public static uint getNetworkableId<T>() where T : struct, INetworkable {
+        return T.__networkableId;
+    }
 
-        public static RegisteredNetworkable create(Type pType, uint pId) {
-            if (pType == null) {
-                return null;
-            }
+    public static bool isNetworkableIdValid(uint pId) {
+        return pId != ALWAYS_INVALID_ID && networkables.ContainsKey(pId);
+    }
 
-            type = pType;
-            id = pId;
-        }
-    } 
+    // helpers
+    
+    private static bool isRawTypeNetworkable(Type pType) {
+        if (pType == null) { return false; }
+
+        return  pType != null &&
+                pType.IsValueType &&
+                !pType.IsEnum &&
+                typeof(INetworkable).IsAssignableFrom(pType);
+    }
+    
+    private static bool isRawTypeNetworkable<T>() where T : struct, INetworkable {
+        return true;
+    }
+
 }

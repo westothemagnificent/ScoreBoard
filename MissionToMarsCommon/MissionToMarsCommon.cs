@@ -1,4 +1,33 @@
-﻿namespace MissionToMarsCommon;
+﻿using System;
+using System.Net;
+
+namespace MissionToMarsCommon;
+
+public static class NetworkConstants {
+    public const int NETWORK_BUFFER_SIZE = 1024;
+    public const int MESSAGE_SIZE = 256;
+    public const int MESSAGE_PAYLOAD_SIZE = 232;
+
+    public static readonly IPAddress FMS_IP =
+        IPAddress.TryParse(Environment.GetEnvironmentVariable("FMS_IP"), out IPAddress v) ? v : null;
+    public static readonly int FMS_PORT =
+        int.TryParse(Environment.GetEnvironmentVariable("FMS_PORT"), out int v) ? v : -1;
+    
+    public static readonly IPAddress JSD_IP =
+        IPAddress.TryParse(Environment.GetEnvironmentVariable("JCD_IP"), out IPAddress v) ? v : null;
+    public static readonly int JCD_PORT =
+        int.TryParse(Environment.GetEnvironmentVariable("JCD_PORT"), out int v) ? v : -1;
+    
+    public static readonly IPAddress TB1_IP =
+        IPAddress.TryParse(Environment.GetEnvironmentVariable("TB1_IP"), out IPAddress v) ? v : null;
+    public static readonly int TB1_PORT =
+        int.TryParse(Environment.GetEnvironmentVariable("TB1_PORT"), out int v) ? v : -1;
+    
+    public static readonly IPAddress TB2_IP =
+        IPAddress.TryParse(Environment.GetEnvironmentVariable("TB2_IP"), out IPAddress v) ? v : null;
+    public static readonly int TB2_PORT =
+        int.TryParse(Environment.GetEnvironmentVariable("TB2_PORT"), out int v) ? v : -1;
+}
 
 public enum TeamsPlaying {
     TEAM_1,
@@ -6,14 +35,14 @@ public enum TeamsPlaying {
 }
 
 public enum AllTeams {
-    MURCURY,
+    MERCURY,
     VENUS,
     JUPITER,
     SATURN
 }
 
 public enum CommandFlags : byte {
-    GET = 1 << 0, 
+    GET = 1 << 0,
     PUBLISH = 1 << 1,
     URGENT = 1 << 2,
     NONE = 0

@@ -1,0 +1,22 @@
+{
+	"folders": [
+		{
+			"path": "jumboScoreDisplay"
+		},
+		{
+			"path": "MissionToMarsCommon"
+		},
+		{
+			"path": "scoreTablet"
+		},
+		{
+			"path": "fms"
+		}
+	],
+    "settings": {
+        "cSpell.words": [
+            "Networkable",
+            "networkables"
+        ]
+    }
+}
