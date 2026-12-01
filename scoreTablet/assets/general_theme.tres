@@ -1,0 +1,32 @@
+[gd_resource type="Theme" format=3 uid="uid://dmkaqg1wma0i3"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0ogd8"]
+bg_color = Color(0, 0.5, 0.024999976, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_brvl6"]
+bg_color = Color(0, 0.7, 0.034999967, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8pn64"]
+bg_color = Color(0, 0.8, 0.03999996, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vk5eu"]
+bg_color = Color(0.55, 0, 0, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t8bry"]
+bg_color = Color(0.95, 0, 0, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fjf04"]
+bg_color = Color(1, 0.19999999, 0.19999999, 1)
+
+[resource]
+ColorfulGreenButton/base_type = &"BaseButton"
+ColorfulGreenButton/styles/disabled = SubResource("StyleBoxFlat_0ogd8")
+ColorfulGreenButton/styles/hover = SubResource("StyleBoxFlat_brvl6")
+ColorfulGreenButton/styles/normal = SubResource("StyleBoxFlat_brvl6")
+ColorfulGreenButton/styles/pressed = SubResource("StyleBoxFlat_8pn64")
+ColorfulRedButton/base_type = &"BaseButton"
+ColorfulRedButton/styles/disabled = SubResource("StyleBoxFlat_vk5eu")
+ColorfulRedButton/styles/hover = SubResource("StyleBoxFlat_t8bry")
+ColorfulRedButton/styles/normal = SubResource("StyleBoxFlat_t8bry")
+ColorfulRedButton/styles/pressed = SubResource("StyleBoxFlat_fjf04")
+Control/font_sizes/font_size = 34
