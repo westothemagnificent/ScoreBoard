@@ -1,5 +1,6 @@
-Define
+Define in .env
 
+```
 FMS_IP = 
 FMS_PORT = 
 
@@ -11,5 +12,4 @@ TB1_PORT =
 
 TB2_IP = 
 TB2_PORT = 
-
-In .env file
+```

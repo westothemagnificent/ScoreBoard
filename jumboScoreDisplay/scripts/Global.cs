@@ -15,7 +15,11 @@ public partial class Global : Node {
     // godot functions
 
     public override void _Ready() {
+        NetworkObjectManager.warmUp();
+
         FMS = NetworkConnection.connectTo(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT, NetworkConstants.JCD_PORT);
+
+        FMS.startConnection();
 
         FMS.message(Message.create(CommandFlags.URGENT, "JSD_HelloFMS"));
     }

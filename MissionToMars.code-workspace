@@ -17,6 +17,8 @@
         "cSpell.words": [
             "Networkable",
             "networkables"
-        ]
+		],
+		"godotTools.editorPath.godot4": "c:\\godot\\Godot_v4.6.3-stable_mono_win64\\godot.exe",
+		"dotnet.defaultSolution": "jumboScoreDisplay/ScoreBoard.sln"
     }
 }

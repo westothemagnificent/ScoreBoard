@@ -15,7 +15,9 @@ public class NetworkConnection : IAsyncDisposable {
     public bool started {get; private set;}
     public TcpClient tcpClient {get; private set;}
 
-    private Task clientTask;
+    public Task clientTask {get; private set;}
+
+    private bool disposed = false;
 
     private readonly CancellationTokenSource cts = new();
 
@@ -32,10 +34,10 @@ public class NetworkConnection : IAsyncDisposable {
 
     // factories
 
-    public static NetworkConnection connectTo(IPAddress pIPAddress, int pPort, int localPort = 5000) {
+    public static NetworkConnection connectTo(IPAddress pIPAddress, int pPort, int pLocalPort = 5000) {
         if (pIPAddress == null) { return null; }
 
-        IPEndPoint endPoint = new IPEndPoint(IPAddress.Any, localPort);
+        IPEndPoint endPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
         
         TcpClient tcpC = new TcpClient(endPoint);
 
@@ -48,10 +50,10 @@ public class NetworkConnection : IAsyncDisposable {
         return connection;
     }
 
-    public static async Task<NetworkConnection> connectToAsync(IPAddress pIPAddress, int pPort, int localPort = 5000) {
+    public static async Task<NetworkConnection> connectToAsync(IPAddress pIPAddress, int pPort, int pLocalPort = 5000) {
         if (pIPAddress == null) { return null; }
 
-        IPEndPoint endPoint = new IPEndPoint(IPAddress.Any, localPort);
+        IPEndPoint endPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
         
         TcpClient tcpC = new TcpClient(endPoint);
 
@@ -78,12 +80,14 @@ public class NetworkConnection : IAsyncDisposable {
     
     // api
 
-    public void startConnection() {
-        if (started) { return; }
+    public Task startConnection() {
+        if (started) { return clientTask; }
 
         clientTask = handleConnection(cts.Token);
 
         started = true;
+
+        return clientTask;
     }
 
     public bool message(Message pMessage) {
@@ -96,6 +100,8 @@ public class NetworkConnection : IAsyncDisposable {
     }
 
     public void when(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        if (pWhenMessageEvent == null) { return; }
+
         bool hasOtherSubscribers = !whenMessageEvents.TryAdd(pMessageName, new List<WhenMessageEvent> {pWhenMessageEvent} );
 
         if (hasOtherSubscribers) {
@@ -161,8 +167,6 @@ public class NetworkConnection : IAsyncDisposable {
             RawMessage raw = Unsafe.ReadUnaligned<RawMessage>(ref buffer[offset - NetworkConstants.MESSAGE_SIZE]);
             Message message = Message.fromRawMessage(raw);
 
-            Console.Write("AAAAAA");
-
             if (message == null) {
                 Console.WriteLine("Received a malformed message");
                 continue;
@@ -185,9 +189,11 @@ public class NetworkConnection : IAsyncDisposable {
 
     private async Task handleEvents(CancellationToken pToken) {
         await foreach (Message message in messagesToRead.Reader.ReadAllAsync(pToken)) {
+
             if (whenMessageEvents.TryGetValue(message.commandName, out List<WhenMessageEvent> subscribers)) {
+
                 foreach (WhenMessageEvent subscriber in subscribers) {
-                    subscriber(new MessageContext(message, this));
+                    subscriber?.Invoke(new MessageContext(message, this));
                 }
             }
         }

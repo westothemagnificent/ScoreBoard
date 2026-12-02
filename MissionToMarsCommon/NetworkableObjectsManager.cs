@@ -24,17 +24,20 @@ public static class NetworkObjectManager {
         // Add networkable objects here
         // DO NOT REORDER REGISTER CALLS
 
-        Console.WriteLine("Beginning networkable registration...");
+        Console.WriteLine("****** Beginning networkable registration... ******");
         Console.WriteLine($"NOTE: Networkable ids start at {STARTING_ID}");
 
         register<ScorePayload>();
 
-        Console.WriteLine($"All networkable registration completed! Registry contains: {idCounter - 1} networkables.");
+        Console.WriteLine($"****** All networkable registration completed! Registry contains: {idCounter - 1} networkables. ******");
     }
 
     ////////////////////////////////////////////////////////
     
     // functions
+
+    // forces C# to alloc NetworkObjectManager before messages come in
+    public static int warmUp() { return 0; }
 
     public static bool register<T>() where T : struct, INetworkable {
         Type type = typeof(T);

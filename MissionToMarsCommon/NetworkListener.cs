@@ -8,11 +8,12 @@ namespace MissionToMarsCommon;
 public class NetworkListener : IAsyncDisposable {
 
     // vars
-    
+
+    public bool started {get; private set;}
+    public TcpListener tcpListener {get; private set;}
     public int port {get; private set;}
 
-    private TcpListener listener;
-    private Task listenTask;
+    public Task listenTask {get; private set;}
 
     private IncomingConnectionHandler incomingConnectionHandler;
 
@@ -43,7 +44,7 @@ public class NetworkListener : IAsyncDisposable {
 
         NetworkListener listener = new NetworkListener();
 
-        listener.listener = new TcpListener(pLocalAddress, pPort);
+        listener.tcpListener = new TcpListener(pLocalAddress, pPort);
         listener.port = pPort;
         listener.incomingConnectionHandler = pHandler;
 
@@ -66,19 +67,37 @@ public class NetworkListener : IAsyncDisposable {
 
     // api
 
-    public void listen() {
+    public Task listen() {
+        if (started) { return listenTask; }
+
+        tcpListener.Start();
+
         listenTask = handleListening(cts.Token);
+
+        started = true;
+
+        return listenTask;
     }
 
     public void whenConnection(ClientConnectedEvent clientConnectedEvent) {
         clientConnected += clientConnectedEvent;
     }
 
+    // releases contorl of all current connections the to consumer. Giving the consumer control over lifetime
+    public List<NetworkConnection> releaseControl() {
+        List<NetworkConnection> released = new();
+
+        while (connections.Reader.TryRead(out NetworkConnection connection)) {
+            released.Add(connection);
+        }
+
+        return released;
+    }
+
     // functions
 
     private async Task handleListening(CancellationToken pToken) {
         try {
-            listener.Start();
 
             Task incoming = handleIncomingConnections(pToken);
             Task connections = handleConnections(pToken);
@@ -95,7 +114,17 @@ public class NetworkListener : IAsyncDisposable {
         }
         finally {
             Console.WriteLine("Disconnecting clients...");
-            await foreach (NetworkConnection connection in connections.Reader.ReadAllAsync(pToken)) {
+            
+            cts.Cancel();
+
+            incomingConnections.Writer.TryComplete();
+            connections.Writer.TryComplete();
+
+            while (incomingConnections.Reader.TryRead(out TcpClient leftoverTcp)) {
+                leftoverTcp.Dispose();
+            }
+
+            while (connections.Reader.TryRead(out NetworkConnection connection)) {
                 await connection.DisposeAsync();
             }
         }
@@ -105,7 +134,7 @@ public class NetworkListener : IAsyncDisposable {
         Console.WriteLine($"Listening on port {port}...");
 
         while (!pToken.IsCancellationRequested) {
-            TcpClient tcpC = await listener.AcceptTcpClientAsync(pToken);
+            TcpClient tcpC = await tcpListener.AcceptTcpClientAsync(pToken);
             
             Console.WriteLine($"Incoming connection: {tcpC.Client.RemoteEndPoint}");
             
@@ -120,11 +149,11 @@ public class NetworkListener : IAsyncDisposable {
             if (incomingConnectionHandler(tcpC)) {
                 NetworkConnection connection = NetworkConnection.setupConnection(tcpC);
                         
-                connection.startConnection();
+                _ = connection.startConnection();
                 
                 await connections.Writer.WriteAsync(connection, pToken);
 
-                clientConnected(connection);
+                clientConnected?.Invoke(connection);
             }
         }
     }
@@ -136,9 +165,13 @@ public class NetworkListener : IAsyncDisposable {
         // shutdown
         cts.Cancel();
         await (listenTask ?? Task.CompletedTask);
+        
+        // safe
+        connections.Writer.TryComplete();
+        incomingConnections.Writer.TryComplete();
 
         // dispose
-        listener.Dispose();
+        tcpListener.Dispose();
 
         GC.SuppressFinalize(this);
     }

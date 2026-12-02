@@ -132,7 +132,7 @@ public unsafe class Message {
 // total 256 bytes
 // keep size in sync with NetworkConstants.MESSAGE_SIZE
 // keep payload size in sync with NetworkConstants.MESSAGE_PAYLOAD_SIZE
-// make sure this stays cleanly divisible by th network buffer size
+// make sure this stays cleanly divisible by the network buffer size
 [StructLayout(LayoutKind.Explicit, Size = 256)] public unsafe struct RawMessage {
     [FieldOffset(0)] public CommandFlags commandFlags; // 1 byte
     [FieldOffset(1)] public byte hasPayload; // 1 byte
