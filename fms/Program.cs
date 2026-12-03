@@ -2,6 +2,8 @@
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using MissionToMarsCommon;
+using System.IO.Pipes;
+
 
 namespace FMS;
 
@@ -16,6 +18,8 @@ public class FMS {
     public static async Task Main() {
         
         NetworkObjectManager.warmUp();
+
+        _ = handleCommands();
 
         NetworkListener listener = NetworkListener.openPort(NetworkConstants.FMS_PORT, pHandler:handleIncomingConnections, pLocalAddress:NetworkConstants.FMS_IP);
         
@@ -47,6 +51,65 @@ public class FMS {
         if (TB1 != null) { await TB1.DisposeAsync(); }
         if (TB2 != null) { await TB2.DisposeAsync(); }
     }
+
+    private static async Task handleCommands() {
+        Debugger.print("Starting command input process (FMSCommandInputProcess)");
+
+        string executablePath = Path.Combine(
+            AppContext.BaseDirectory,
+            "FMSCommandInputProcess",
+            "FMSCommandInputProcess.exe"
+        );
+
+        System.Diagnostics.Process process = new System.Diagnostics.Process() {
+            StartInfo = new System.Diagnostics.ProcessStartInfo {
+                FileName = executablePath,
+                UseShellExecute = true,
+                CreateNoWindow = false,
+                WindowStyle = System.Diagnostics.ProcessWindowStyle.Normal
+            }
+        };
+
+        if (Debugger.fatalIf(process == null, ErrorCodes.ERROR_GENERIC, pMessage:"Unable to start FMSCommandInputProcess")) {
+            return;
+        }
+
+        bool started = false;
+
+        try {
+            started = process.Start();
+        }
+        catch (Exception e) {
+            Debugger.fatalError($"Unable to start FMSCommandInputProcess {e.Message}", ErrorCodes.ERROR_GENERIC);
+        }
+
+        if (Debugger.fatalIf(!started, ErrorCodes.ERROR_GENERIC, pMessage:"Unable to start FMSCommandInputProcess")) {
+            return;
+        }
+
+        using NamedPipeServerStream pipe = new(
+            "FMSCommands",
+            PipeDirection.In
+        );
+
+        Debugger.print("Command input system waiting for FMSCommandInputProcess...");
+
+        await pipe.WaitForConnectionAsync();
+
+        Debugger.print("Command input system ready", pErrorLevel:Debugger.ErrorLevel.GOOD);
+
+        using StreamReader reader = new StreamReader(pipe);
+
+        while (true) {
+
+            string command = await reader.ReadLineAsync();
+
+            if (command == null) break;
+
+            Debugger.print($"Executing command: {command}");
+        }
+    }
+
     private static void clientConnected(NetworkConnection networkConnection) {
         if (networkConnection.tcpClient.Client.RemoteEndPoint is not IPEndPoint remoteEndPoint) {
             Debugger.fatalIfNow("Connection has no remote end point! This should be impossible now!", ErrorCodes.NETWORK_ERROR_GENERIC);
