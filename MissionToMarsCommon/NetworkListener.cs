@@ -5,15 +5,19 @@ using System.Threading.Channels;
 
 namespace MissionToMarsCommon;
 
-public class NetworkListener : IAsyncDisposable {
+public class NetworkListener : IDisposable, IAsyncDisposable {
 
     // vars
 
-    public bool started {get; private set;}
+    public int started {get; private set;}
     public TcpListener tcpListener {get; private set;}
     public int port {get; private set;}
 
     public Task listenTask {get; private set;}
+
+    private int disposed;
+
+    private readonly object drainingConnectionsLock = new object();
 
     private IncomingConnectionHandler incomingConnectionHandler;
 
@@ -68,13 +72,11 @@ public class NetworkListener : IAsyncDisposable {
     // api
 
     public Task listen() {
-        if (started) { return listenTask; }
+        if (Interlocked.Exchange(ref disposed, 1) != 0) { return listenTask; }
 
         tcpListener.Start();
 
         listenTask = handleListening(cts.Token);
-
-        started = true;
 
         return listenTask;
     }
@@ -83,12 +85,16 @@ public class NetworkListener : IAsyncDisposable {
         clientConnected += clientConnectedEvent;
     }
 
-    // releases contorl of all current connections the to consumer. Giving the consumer control over lifetime
+    // releases control of all current connections the to consumer. Giving the consumer control over lifetime
     public List<NetworkConnection> releaseControl() {
         List<NetworkConnection> released = new();
-
-        while (connections.Reader.TryRead(out NetworkConnection connection)) {
-            released.Add(connection);
+        
+        lock (drainingConnectionsLock) {
+            if (Volatile.Read(ref disposed) == 1) { return released; }
+            
+            while (connections.Reader.TryRead(out NetworkConnection connection)) {
+                released.Add(connection);
+            }
         }
 
         return released;
@@ -113,48 +119,72 @@ public class NetworkListener : IAsyncDisposable {
             // Expected
         }
         finally {
-            Console.WriteLine("Disconnecting clients...");
+            Debugger.print("Disconnecting clients...");
             
-            cts.Cancel();
+            cts.Dispose();
 
             incomingConnections.Writer.TryComplete();
             connections.Writer.TryComplete();
 
-            while (incomingConnections.Reader.TryRead(out TcpClient leftoverTcp)) {
-                leftoverTcp.Dispose();
+            while (incomingConnections.Reader.TryRead(out TcpClient incoming)) {
+                incoming.Dispose();
             }
 
-            while (connections.Reader.TryRead(out NetworkConnection connection)) {
+            List<NetworkConnection> remainingConnections = new();
+
+            lock (drainingConnectionsLock) {
+                while (connections.Reader.TryRead(out NetworkConnection connection)) {
+                    remainingConnections.Add(connection);
+                }
+            }
+
+            foreach (NetworkConnection connection in remainingConnections) {
                 await connection.DisposeAsync();
             }
         }
     }
 
     private async Task handleIncomingConnections(CancellationToken pToken) {
-        Console.WriteLine($"Listening on port {port}...");
+        Debugger.print($"Listening on port {port}...");
 
         while (!pToken.IsCancellationRequested) {
             TcpClient tcpC = await tcpListener.AcceptTcpClientAsync(pToken);
             
-            Console.WriteLine($"Incoming connection: {tcpC.Client.RemoteEndPoint}");
+            Debugger.print($"Incoming connection: {tcpC.Client.RemoteEndPoint}");
             
-            await incomingConnections.Writer.WriteAsync(tcpC, pToken);
+            try {
+                await incomingConnections.Writer.WriteAsync(tcpC, pToken);
+            }
+            catch {
+                tcpC.Dispose();
+                throw;
+            }
         }
     }
 
     private async Task handleConnections(CancellationToken pToken) {
         await foreach (TcpClient tcpC in incomingConnections.Reader.ReadAllAsync(pToken)) {
-
-            // if the handler says so
-            if (incomingConnectionHandler(tcpC)) {
-                NetworkConnection connection = NetworkConnection.setupConnection(tcpC);
-                        
-                _ = connection.startConnection();
-                
-                await connections.Writer.WriteAsync(connection, pToken);
-
-                clientConnected?.Invoke(connection);
+            
+            // let the handler decide who gets to connect
+            if (!incomingConnectionHandler(tcpC)) {
+                tcpC.Dispose();
+                continue;
             }
+
+            NetworkConnection connection = NetworkConnection.setupConnection(tcpC);
+                    
+            _ = connection.start();
+            
+            // edge case
+            try {
+                await connections.Writer.WriteAsync(connection, pToken);
+            }
+            catch {
+                connection.Dispose();
+                throw;
+            }
+
+            clientConnected?.Invoke(connection);
         }
     }
 
@@ -162,16 +192,25 @@ public class NetworkListener : IAsyncDisposable {
     private static bool defaultIncomingConnectionHandler(TcpClient tcpClient) => true;
 
     public async ValueTask DisposeAsync() {
-        // shutdown
-        cts.Cancel();
-        await (listenTask ?? Task.CompletedTask);
+        if (Volatile.Read(ref disposed) == 1) { return; }
         
-        // safe
+        Dispose();
+
+        // Wait for remaining events
+        await (listenTask ?? Task.CompletedTask);
+    }
+
+    public void Dispose() {
+        if (Interlocked.Exchange(ref disposed, 1) != 0) { return; }
+
+        // Shutdown
+        cts?.Cancel();
+        
         connections.Writer.TryComplete();
         incomingConnections.Writer.TryComplete();
 
-        // dispose
-        tcpListener.Dispose();
+        // Interrupt pending network operations
+        tcpListener?.Dispose();
 
         GC.SuppressFinalize(this);
     }

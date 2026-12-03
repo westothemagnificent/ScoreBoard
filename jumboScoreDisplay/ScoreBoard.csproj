@@ -8,7 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\MissionToMarsCommon\MissionToMarsCommon.csproj" />
+      <ProjectReference Include="..\MissionToMarsCommon\MissionToMarsCommon.csproj" AdditionalProperties="UseCustomInit=true" />
     </ItemGroup>
 
     <Target Name="CopyEnvToProjectRoot" BeforeTargets="Build">

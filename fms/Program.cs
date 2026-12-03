@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using MissionToMarsCommon;
@@ -15,6 +14,7 @@ public class FMS {
     private static readonly TaskCompletionSource<bool> allDevicesConnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public static async Task Main() {
+        
         NetworkObjectManager.warmUp();
 
         NetworkListener listener = NetworkListener.openPort(NetworkConstants.FMS_PORT, pHandler:handleIncomingConnections, pLocalAddress:NetworkConstants.FMS_IP);
@@ -25,23 +25,23 @@ public class FMS {
 
         await allDevicesConnected.Task;
 
-        Console.WriteLine("All devices connected!");
+        Debugger.print("All devices connected!", pErrorLevel:Debugger.ErrorLevel.GOOD);
 
         // Close the listener
 
-        Console.WriteLine("Shutting down open ports...");
+        Debugger.print("Shutting down open ports...");
 
         listener.releaseControl();
         await listener.DisposeAsync();
         
         JSD.when("JSD_HelloFMS", (MessageContext messageContext) => {
-            Console.WriteLine("Hi, JSD");
+            Debugger.print("Hi, JSD");
             _ = messageContext.thisConnection.DisposeAsync();
         });
         
-        Console.ReadKey();
+        await Task.Delay(Timeout.Infinite);
 
-        Console.WriteLine("Clean up");
+        Debugger.print("Clean up");
 
         if (JSD != null) { await JSD.DisposeAsync(); }
         if (TB1 != null) { await TB1.DisposeAsync(); }
@@ -49,8 +49,7 @@ public class FMS {
     }
     private static void clientConnected(NetworkConnection networkConnection) {
         if (networkConnection.tcpClient.Client.RemoteEndPoint is not IPEndPoint remoteEndPoint) {
-            Console.Error.WriteLine("Connection has no remote end point! This should be impossible now!");
-            Environment.Exit(2);
+            Debugger.fatalIfNow("Connection has no remote end point! This should be impossible now!", ErrorCodes.NETWORK_ERROR_GENERIC);
             return;
         }
 
@@ -58,20 +57,19 @@ public class FMS {
 
         // IP Addresses do not overload == for some reason...
         if (ip.Equals(NetworkConstants.JSD_IP)) {
-            Console.WriteLine("JSD Connected!");
+            Debugger.print("JSD Connected!");
             JSD = networkConnection;
         }
         else if (ip.Equals(NetworkConstants.TB1_IP)) {
-            Console.WriteLine("TB1 Connected!");
+            Debugger.print("TB1 Connected!");
             TB1 = networkConnection;
         }
         else if (ip.Equals(NetworkConstants.TB2_IP)) {
-            Console.WriteLine("TB2 Connected!");
+            Debugger.print("TB2 Connected!");
             TB2 = networkConnection;
         }
         else {
-            Console.Error.WriteLine("Connection is not assigned in clientConnected! This should be impossible now!");
-            Environment.Exit(2);
+            Debugger.fatalIfNow("Connection is not assigned in clientConnected! This should be impossible now!", ErrorCodes.NETWORK_ERROR_GENERIC);
             return;
         }
 
@@ -87,7 +85,7 @@ public class FMS {
 
     private static bool handleIncomingConnections(TcpClient tcpClient) {
         if (tcpClient.Client.RemoteEndPoint is not IPEndPoint remoteEndPoint) {
-            Console.WriteLine("Rejected incoming connection: No remote end point");
+            Debugger.print("Rejected incoming connection: No remote end point", pErrorLevel:Debugger.ErrorLevel.WARNING);
             return false;
         }
 
@@ -104,7 +102,7 @@ public class FMS {
             return true;
         }
         else {
-            Console.WriteLine("Rejected incoming connection: Not on whitelist");
+            Debugger.print("Rejected incoming connection: Not on whitelist", pErrorLevel:Debugger.ErrorLevel.WARNING);
             return false;
         }
     }

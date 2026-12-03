@@ -16,10 +16,15 @@ public partial class Global : Node {
 
     public override void _Ready() {
         NetworkObjectManager.warmUp();
-
+        
         FMS = NetworkConnection.connectTo(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT, NetworkConstants.JCD_PORT);
 
-        FMS.startConnection();
+        if (FMS == null) {
+            Debugger.fatalError("Unable to connect to FMS", ErrorCodes.NETWORK_ERROR_GENERIC);
+            return;
+        }
+
+        FMS.start();
 
         FMS.message(Message.create(CommandFlags.URGENT, "JSD_HelloFMS"));
     }

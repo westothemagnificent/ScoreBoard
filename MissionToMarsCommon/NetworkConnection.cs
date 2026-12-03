@@ -9,15 +9,16 @@ using System.Threading.Tasks;
 
 namespace MissionToMarsCommon;
 
-public class NetworkConnection : IAsyncDisposable {
+public class NetworkConnection : IDisposable, IAsyncDisposable {
     // vars
 
-    public bool started {get; private set;}
+    public int started {get; private set;}
     public TcpClient tcpClient {get; private set;}
+    public IPEndPoint remoteEndPoint {get; private set;}
 
     public Task clientTask {get; private set;}
 
-    private bool disposed = false;
+    private int disposed;
 
     private readonly CancellationTokenSource cts = new();
 
@@ -34,36 +35,93 @@ public class NetworkConnection : IAsyncDisposable {
 
     // factories
 
-    public static NetworkConnection connectTo(IPAddress pIPAddress, int pPort, int pLocalPort = 5000) {
-        if (pIPAddress == null) { return null; }
+    public static NetworkConnection connectTo(
+        IPAddress pIPAddress,
+        int pPort,
+        int pLocalPort = 5000,
+        TimeSpan timeout = default
+    ) {
+        IPEndPoint localEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
+        TcpClient tcpC = new TcpClient(localEndPoint);
 
-        IPEndPoint endPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
+        try {
         
-        TcpClient tcpC = new TcpClient(endPoint);
+            if (timeout == default) { timeout = TimeSpan.FromSeconds(5); }
+            
+            using CancellationTokenSource cts = new CancellationTokenSource(timeout);
 
-        tcpC.Connect(pIPAddress, pPort);
+            if (pIPAddress == null) { return null; }
 
-        NetworkConnection connection = setupConnection(tcpC);
+            IAsyncResult result = tcpC.BeginConnect(pIPAddress, pPort, null, null);
+            bool success = result.AsyncWaitHandle.WaitOne((int) timeout.TotalMilliseconds, exitContext:true);
 
-        Console.WriteLine($"Client connected: {tcpC.Client.RemoteEndPoint}");
-        
-        return connection;
+            if (!success) {
+                tcpC.Close();
+                throw new OperationCanceledException();
+            }
+
+            tcpC.EndConnect(result);
+
+            NetworkConnection connection = setupConnection(tcpC);
+            
+            return connection;
+        }
+        catch (SocketException e) {
+            Debugger.printError($"Connection to {pIPAddress}:{pPort} failed: {e.Message}");
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch (OperationCanceledException) {
+            Debugger.printError($"Connection to {pIPAddress}:{pPort} timed out");
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch {
+            tcpC.Dispose();
+            throw;
+        }
     }
 
-    public static async Task<NetworkConnection> connectToAsync(IPAddress pIPAddress, int pPort, int pLocalPort = 5000) {
-        if (pIPAddress == null) { return null; }
+    public static async Task<NetworkConnection> connectToAsync(
+        IPAddress pIPAddress,
+        int pPort,
+        int pLocalPort = 5000,
+        TimeSpan timeout = default
+    ) {
+        IPEndPoint targetEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
+        TcpClient tcpC = new TcpClient(targetEndPoint);
 
-        IPEndPoint endPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
-        
-        TcpClient tcpC = new TcpClient(endPoint);
+        try {
+            if (timeout == default) { timeout = TimeSpan.FromSeconds(5); }
+            
+            using CancellationTokenSource cts = new CancellationTokenSource(timeout);
+            
+            if (pIPAddress == null) { return null; }
 
-        await tcpC.ConnectAsync(pIPAddress, pPort);
+            await tcpC.ConnectAsync(pIPAddress, pPort, cts.Token);
 
-        NetworkConnection connection = setupConnection(tcpC);
+            NetworkConnection connection = setupConnection(tcpC);
+            
+            return connection;
+        }
+        catch (SocketException e) {
+            Debugger.printError($"Connection to {pIPAddress}:{pPort} failed: {e.Message}");
 
-        Console.WriteLine($"Client connected: {tcpC.Client.RemoteEndPoint}");
-        
-        return connection;
+            tcpC.Dispose();
+            return null;
+        }
+        catch (OperationCanceledException) {
+            Debugger.printError($"Connection to {pIPAddress}:{pPort} timed out");
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch {
+            tcpC.Dispose();
+            throw;
+        }
     }
 
     public static NetworkConnection setupConnection(TcpClient pTcpC) {
@@ -72,27 +130,26 @@ public class NetworkConnection : IAsyncDisposable {
         NetworkConnection connection = new NetworkConnection();
         
         connection.tcpClient = pTcpC;
-
-        Console.WriteLine($"Client connected: {pTcpC.Client.RemoteEndPoint}");
+        connection.remoteEndPoint = (IPEndPoint) pTcpC.Client.RemoteEndPoint;
         
         return connection;
     }
     
     // api
 
-    public Task startConnection() {
-        if (started) { return clientTask; }
+    public Task start() {
+        if (Interlocked.Exchange(ref disposed, 1) != 0) { return clientTask; }
 
         clientTask = handleConnection(cts.Token);
 
-        started = true;
+        Debugger.print($"Client connected: {remoteEndPoint}");
 
         return clientTask;
     }
 
     public bool message(Message pMessage) {
         if (!messagesToWrite.Writer.TryWrite(pMessage)) {
-            Console.Error.WriteLine("Writing to message channel failed");
+            Debugger.printError("Writing to message channel failed, this might because the connection is shuting down");
             return false;
         }
 
@@ -131,10 +188,13 @@ public class NetworkConnection : IAsyncDisposable {
             // Expected
         }
         finally {
-            cts.Cancel();
+            Debugger.print($"Client disconnected ({remoteEndPoint})");
 
             messagesToRead.Writer.TryComplete();
             messagesToWrite.Writer.TryComplete();
+
+            tcpClient.Dispose();
+            cts.Dispose();
         }
     }
 
@@ -155,7 +215,7 @@ public class NetworkConnection : IAsyncDisposable {
 
                 if (bytesRead == 0) {
                     if (offset != 0) {
-                        Console.Write("Connection closed in the middle of a message");
+                        Debugger.print("Connection closed in the middle of a message", pErrorLevel:Debugger.ErrorLevel.WARNING);
                     }
 
                     return;
@@ -168,7 +228,7 @@ public class NetworkConnection : IAsyncDisposable {
             Message message = Message.fromRawMessage(raw);
 
             if (message == null) {
-                Console.WriteLine("Received a malformed message");
+                Debugger.print("Received a malformed message", pErrorLevel:Debugger.ErrorLevel.WARNING);
                 continue;
             }
 
@@ -200,19 +260,25 @@ public class NetworkConnection : IAsyncDisposable {
     }
 
     public async ValueTask DisposeAsync() {
-        Console.WriteLine($"Client disconnected ({tcpClient.Client.RemoteEndPoint})");
+        if (Volatile.Read(ref disposed) == 1) { return; }
+        
+        Dispose();
+        
+        // Wait for remaining events
+        await (clientTask ?? Task.CompletedTask);
+    }
 
-        // shutdown
-        cts.Cancel();
+    public void Dispose() {
+        if (Interlocked.Exchange(ref disposed, 1) != 0) { return; }
 
-        // safe
+        // Shutdown
+        cts?.Cancel();
+
+        messagesToRead.Writer.TryComplete();
         messagesToWrite.Writer.TryComplete();
 
-        await (clientTask ?? Task.CompletedTask);
-
-        // dispose
-        tcpClient.Dispose();
-        cts.Dispose();
+        // Interrupt pending network operations
+        tcpClient?.Dispose();
 
         GC.SuppressFinalize(this);
     }

@@ -1,4 +1,5 @@
 using Godot;
+using MissionToMarsCommon;
 using System;
 
 namespace ScoreBroad;
@@ -11,8 +12,8 @@ public partial class MatchFeedInitializer : Node {
         Godot.Collections.Array<CameraFeed> feeds = CameraServer.Feeds();
 
         if (feeds.Count == 0) {
-            GD.PrintErr("Unable to initialize match feed");
-            GD.PrintErr("Note: camera feeds are not implemented on Windows see: https://docs.godotengine.org/en/stable/classes/class_cameraserver.html");
+            Debugger.printError("Unable to initialize match feed");
+            Debugger.printError("Note: camera feeds are not implemented on Windows see: https://docs.godotengine.org/en/stable/classes/class_cameraserver.html");
             CameraServer.MonitoringFeeds = false;
             return;
         }

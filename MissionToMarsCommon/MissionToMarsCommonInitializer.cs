@@ -1,3 +1,5 @@
+#if !USE_CUSTOM_INIT
+
 using System.Runtime.CompilerServices;
 
 namespace MissionToMarsCommon;
@@ -9,3 +11,5 @@ internal static class MissionToMarsCommonInitializer {
         DotNetEnv.Env.TraversePath().Load();
     }
 }
+
+#endif

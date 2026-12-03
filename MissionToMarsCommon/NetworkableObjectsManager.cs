@@ -24,49 +24,58 @@ public static class NetworkObjectManager {
         // Add networkable objects here
         // DO NOT REORDER REGISTER CALLS
 
-        Console.WriteLine("****** Beginning networkable registration... ******");
-        Console.WriteLine($"NOTE: Networkable ids start at {STARTING_ID}");
+        Debugger.print(
+            "****** Beginning Networkable registration... ******",
+            pErrorLevel:Debugger.ErrorLevel.NONE,
+            pCallerInfoMode:Debugger.CallerInfoMode.NONE
+        );
+
+        Debugger.print($"Networkable ids start at {STARTING_ID}");
 
         register<ScorePayload>();
 
-        Console.WriteLine($"****** All networkable registration completed! Registry contains: {idCounter - 1} networkables. ******");
+        Debugger.print(
+            $"****** All Networkable registration completed! Registry contains: {idCounter - 1} Networkable(s). ******",
+            pErrorLevel:Debugger.ErrorLevel.NONE,
+            pCallerInfoMode:Debugger.CallerInfoMode.NONE
+        );
     }
 
     ////////////////////////////////////////////////////////
     
     // functions
 
-    // forces C# to alloc NetworkObjectManager before messages come in
-    public static int warmUp() { return 0; }
+    // forces C# to alloc NetworkObjectManager so that its ready
+   public static int warmUp() { return 0; }
 
     public static bool register<T>() where T : struct, INetworkable {
         Type type = typeof(T);
 
         // Hard fail
         if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) {
-            Console.Error.WriteLine($"Networkable: ({type.FullName}) can not contain managed data");
-            Environment.Exit(3);
-            return default;
+            Debugger.fatalError($"Networkable: ({type.FullName}) can not contain managed data", ErrorCodes.NETWORK_ERROR_UNABLE_REGISTER_NETWORKABLE);
+            return false;
         }
 
         // Hard fail
         if (networkables.ContainsValue(type)) {
-            Console.Error.WriteLine($"Networkable: ({type.FullName}) is already registered");
-            Environment.Exit(3);
-            return default;
+            Debugger.fatalError($"Networkable: ({type.FullName}) is already registered", ErrorCodes.NETWORK_ERROR_UNABLE_REGISTER_NETWORKABLE);
+            return false;
         }
 
-        // Hard fail
-        if (idCounter == uint.MaxValue) {
-            Console.Error.WriteLine("Networkable ID counter exhausted. This is not user error instead there are too many Networkables registered for a uint to handle...");
-            Environment.Exit(3);
-            return default;
+        // Assert
+        if (Debugger.fatalIf(
+            idCounter == uint.MaxValue,
+            ErrorCodes.NETWORK_ERROR_UNABLE_REGISTER_NETWORKABLE,
+            pMessage:"Networkable ID counter exhausted. This is not user error instead there are too many Networkables registered for a uint to handle..."
+        )) {
+            return false;
         }
 
         T.__networkableId = idCounter;
         networkables.Add(idCounter, type);
 
-        Console.WriteLine($"Registered networkable: {type.FullName} at id {idCounter}");
+        Debugger.print($"Registered networkable: {type.FullName} at id {idCounter}");
         
         idCounter++;
 

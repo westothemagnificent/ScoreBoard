@@ -166,7 +166,7 @@ public partial class ScoreBoard : Panel {
         }
 
         if (scene == null) {
-            GD.PushError($"No team scene loaded for {pTeam.ToString()}");
+            Debugger.printError($"No team scene loaded for {pTeam.ToString()}");
             return null;
         }
 

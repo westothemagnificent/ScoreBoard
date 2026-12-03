@@ -29,6 +29,12 @@ public static class NetworkConstants {
         int.TryParse(Environment.GetEnvironmentVariable("TB2_PORT"), out int v) ? v : -1;
 }
 
+public static class ErrorCodes {
+    public const ushort ERROR_GENERIC = 1;
+    public const ushort NETWORK_ERROR_GENERIC = 2;
+    public const ushort NETWORK_ERROR_UNABLE_REGISTER_NETWORKABLE = 3;
+}
+
 public enum TeamsPlaying {
     TEAM_1,
     TEAM_2

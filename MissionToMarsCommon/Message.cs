@@ -51,7 +51,7 @@ public unsafe class Message {
         Message message = new Message();
 
         if (pCommandName.Length > 15) {
-            Console.Error.WriteLine("Unable to create message: Command name length is over 15 characters");
+            Debugger.printError("Unable to create message: Command name length is over 15 characters");
             return null;
         }
 
@@ -63,7 +63,7 @@ public unsafe class Message {
         if (!pHasPayload) { return message; }
         
         if (!NetworkObjectManager.isNetworkable(pPayloadType)) {
-            Console.Error.WriteLine($"Unable to create message: Payload is not Networkable ({pPayloadType.FullName})");
+            Debugger.printError($"Unable to create message: Payload is not Networkable ({pPayloadType.FullName})");
             return null;
         }
 

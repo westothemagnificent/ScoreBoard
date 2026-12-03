@@ -13,6 +13,7 @@ config_version=5
 config/name="ScoreBoard"
 run/main_scene="uid://dyf7wl48tti2g"
 config/features=PackedStringArray("4.6", "C#", "GL Compatibility")
+run/flush_stdout_on_print=true
 config/icon="res://icon.svg"
 
 [autoload]
