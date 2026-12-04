@@ -1,9 +1,7 @@
 ﻿using System.Net;
 using System.Net.Sockets;
-using System.Runtime.CompilerServices;
-using MissionToMarsCommon;
 using System.IO.Pipes;
-
+using MissionToMarsCommon;
 
 namespace FMS;
 
@@ -19,9 +17,34 @@ public class FMS {
         
         NetworkObjectManager.warmUp();
 
-        _ = handleCommands();
+        NamedPipeServerStream pipe = startCommandInputProcess();
+        _ = handleCommands(pipe);
 
-        NetworkListener listener = NetworkListener.openPort(NetworkConstants.FMS_PORT, pHandler:handleIncomingConnections, pLocalAddress:NetworkConstants.FMS_IP);
+        await connectToDevices();
+        
+        JSD.when("JSD_HelloFMS", (MessageContext messageContext) => {
+            Debugger.print("Hi, JSD");
+            _ = messageContext.thisConnection.DisposeAsync();
+        });
+        
+        await Task.Delay(Timeout.Infinite);
+    }
+
+
+    private static async Task connectToDevices() {
+        Debugger.print("Waiting for devices to connect...");
+
+        // Clear stale connections
+        if (JSD != null) { await JSD.DisposeAsync(); }
+        if (TB1 != null) { await TB1.DisposeAsync(); }
+        if (TB2 != null) { await TB2.DisposeAsync(); }
+
+        JSD = null;
+        TB1 = null;
+        TB2 = null;
+
+        using NetworkListener listener = 
+            NetworkListener.openPort(NetworkConstants.FMS_PORT, pHandler:handleIncomingConnections, pLocalAddress:NetworkConstants.FMS_IP);
         
         _ = listener.listen();
         
@@ -31,29 +54,14 @@ public class FMS {
 
         Debugger.print("All devices connected!", pErrorLevel:Debugger.ErrorLevel.GOOD);
 
-        // Close the listener
-
         Debugger.print("Shutting down open ports...");
 
         listener.releaseControl();
         await listener.DisposeAsync();
-        
-        JSD.when("JSD_HelloFMS", (MessageContext messageContext) => {
-            Debugger.print("Hi, JSD");
-            _ = messageContext.thisConnection.DisposeAsync();
-        });
-        
-        await Task.Delay(Timeout.Infinite);
-
-        Debugger.print("Clean up");
-
-        if (JSD != null) { await JSD.DisposeAsync(); }
-        if (TB1 != null) { await TB1.DisposeAsync(); }
-        if (TB2 != null) { await TB2.DisposeAsync(); }
     }
 
-    private static async Task handleCommands() {
-        Debugger.print("Starting command input process (FMSCommandInputProcess)");
+    private static NamedPipeServerStream startCommandInputProcess() {
+        Debugger.print("Starting command input process (FMSCommandInputProcess)...");
 
         string executablePath = Path.Combine(
             AppContext.BaseDirectory,
@@ -71,7 +79,7 @@ public class FMS {
         };
 
         if (Debugger.fatalIf(process == null, ErrorCodes.ERROR_GENERIC, pMessage:"Unable to start FMSCommandInputProcess")) {
-            return;
+            return null;
         }
 
         bool started = false;
@@ -84,7 +92,7 @@ public class FMS {
         }
 
         if (Debugger.fatalIf(!started, ErrorCodes.ERROR_GENERIC, pMessage:"Unable to start FMSCommandInputProcess")) {
-            return;
+            return null;
         }
 
         using NamedPipeServerStream pipe = new(
@@ -94,9 +102,18 @@ public class FMS {
 
         Debugger.print("Command input system waiting for FMSCommandInputProcess...");
 
-        await pipe.WaitForConnectionAsync();
+        pipe.WaitForConnection();
 
         Debugger.print("Command input system ready", pErrorLevel:Debugger.ErrorLevel.GOOD);
+
+        return pipe;
+    }
+
+    private static async Task handleCommands(NamedPipeServerStream pipe) {
+
+        if (Debugger.fatalIf(pipe == null, ErrorCodes.ERROR_GENERIC)) {
+            return;
+        }
 
         using StreamReader reader = new StreamReader(pipe);
 
@@ -156,12 +173,30 @@ public class FMS {
 
         // IP Addresses do not overload == for some reason...
         if (ip.Equals(NetworkConstants.JSD_IP)) {
+
+            if (JSD != null) {
+                Debugger.print("Rejected incoming connection: JSD is already connected");
+                return false;
+            }
+
             return true;
         }
         else if (ip.Equals(NetworkConstants.TB1_IP)) {
+
+            if (TB1 != null) {
+                Debugger.print("Rejected incoming connection: TB1 is already connected");
+                return false;
+            }
+
             return true;
         }
         else if (ip.Equals(NetworkConstants.TB2_IP)) {
+
+            if (TB2 != null) {
+                Debugger.print("Rejected incoming connection: TB2 is already connected");
+                return false;
+            }
+
             return true;
         }
         else {

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace MissionToMarsCommon;
 
-public class NetworkConnection : IDisposable, IAsyncDisposable {
+public class NetworkConnection : INetworkConnection {
     // vars
 
     public int started {get; private set;}
@@ -27,11 +27,7 @@ public class NetworkConnection : IDisposable, IAsyncDisposable {
 
     // events
 
-    private readonly Dictionary<string, List<WhenMessageEvent>> whenMessageEvents = new();
-
-    // delegates
-
-    public delegate void WhenMessageEvent(MessageContext context);
+    public Dictionary<string, List<WhenMessageEvent>> _whenMessageEvents { get; set; } = new();
 
     // factories
 
@@ -40,22 +36,25 @@ public class NetworkConnection : IDisposable, IAsyncDisposable {
         int pPort,
         int pLocalPort = 5000,
         TimeSpan timeout = default
-    ) {
+    )
+    {
         IPEndPoint localEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
         TcpClient tcpC = new TcpClient(localEndPoint);
 
-        try {
-        
+        try
+        {
+
             if (timeout == default) { timeout = TimeSpan.FromSeconds(5); }
-            
+
             using CancellationTokenSource cts = new CancellationTokenSource(timeout);
 
             if (pIPAddress == null) { return null; }
 
             IAsyncResult result = tcpC.BeginConnect(pIPAddress, pPort, null, null);
-            bool success = result.AsyncWaitHandle.WaitOne((int) timeout.TotalMilliseconds, exitContext:true);
+            bool success = result.AsyncWaitHandle.WaitOne((int)timeout.TotalMilliseconds, exitContext: true);
 
-            if (!success) {
+            if (!success)
+            {
                 tcpC.Close();
                 throw new OperationCanceledException();
             }
@@ -63,22 +62,25 @@ public class NetworkConnection : IDisposable, IAsyncDisposable {
             tcpC.EndConnect(result);
 
             NetworkConnection connection = setupConnection(tcpC);
-            
+
             return connection;
         }
-        catch (SocketException e) {
+        catch (SocketException e)
+        {
             Debugger.printError($"Connection to {pIPAddress}:{pPort} failed: {e.Message}");
 
             tcpC.Dispose();
             return null;
         }
-        catch (OperationCanceledException) {
+        catch (OperationCanceledException)
+        {
             Debugger.printError($"Connection to {pIPAddress}:{pPort} timed out");
 
             tcpC.Dispose();
             return null;
         }
-        catch {
+        catch
+        {
             tcpC.Dispose();
             throw;
         }
@@ -159,10 +161,10 @@ public class NetworkConnection : IDisposable, IAsyncDisposable {
     public void when(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
         if (pWhenMessageEvent == null) { return; }
 
-        bool hasOtherSubscribers = !whenMessageEvents.TryAdd(pMessageName, new List<WhenMessageEvent> {pWhenMessageEvent} );
+        bool hasOtherSubscribers = !_whenMessageEvents.TryAdd(pMessageName, new List<WhenMessageEvent> {pWhenMessageEvent} );
 
         if (hasOtherSubscribers) {
-            whenMessageEvents[pMessageName].Add(pWhenMessageEvent);
+            _whenMessageEvents[pMessageName].Add(pWhenMessageEvent);
         }
     }
 
@@ -250,7 +252,7 @@ public class NetworkConnection : IDisposable, IAsyncDisposable {
     private async Task handleEvents(CancellationToken pToken) {
         await foreach (Message message in messagesToRead.Reader.ReadAllAsync(pToken)) {
 
-            if (whenMessageEvents.TryGetValue(message.commandName, out List<WhenMessageEvent> subscribers)) {
+            if (_whenMessageEvents.TryGetValue(message.commandName, out List<WhenMessageEvent> subscribers)) {
 
                 foreach (WhenMessageEvent subscriber in subscribers) {
                     subscriber?.Invoke(new MessageContext(message, this));
@@ -281,21 +283,5 @@ public class NetworkConnection : IDisposable, IAsyncDisposable {
         tcpClient?.Dispose();
 
         GC.SuppressFinalize(this);
-    }
-}
-
-public struct MessageContext {
-    // data
-    
-    public readonly Message message;
-    public readonly NetworkConnection thisConnection;
-
-
-    public MessageContext(
-        Message pMessage,
-        NetworkConnection pThisConnection
-    ) {
-        message = pMessage;
-        thisConnection = pThisConnection;
     }
 }
