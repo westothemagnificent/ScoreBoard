@@ -50,7 +50,7 @@ internal class NetworkListener : IAsyncDisposable {
         
         tcpListener.Start();
 
-        listenTask = handleListening();
+        listenTask = handleListening().IfFaultedThrowToTop();
     }
 
     public async Task stop() {
@@ -58,7 +58,7 @@ internal class NetworkListener : IAsyncDisposable {
         
         listenCts.Cancel();
         
-        await listenTask;
+        await listenTask.AllowCanceled();
         
         // Restart listener
         tcpListener.Dispose();
@@ -122,6 +122,7 @@ internal class NetworkListener : IAsyncDisposable {
 
         while (!pToken.IsCancellationRequested) {
             TcpClient tcpC = await tcpListener.AcceptTcpClientAsync(pToken);
+            NetworkConnection.configureTcpClient(tcpC);
             
             Debugger.print($"Incoming connection: {tcpC.Client.RemoteEndPoint}");
             
@@ -141,7 +142,7 @@ internal class NetworkListener : IAsyncDisposable {
         lifetimeCts.Cancel();
 
         // Wait for remaining events
-        await (listenTask ?? Task.CompletedTask);
+        await (listenTask.AllowCanceled() ?? Task.CompletedTask);
 
         // Interrupt pending network operations
         tcpListener.Dispose();

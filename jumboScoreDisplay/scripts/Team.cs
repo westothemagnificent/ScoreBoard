@@ -1,6 +1,6 @@
 using Godot;
+using MissionToMarsCommon;
 using System;
-using System.Diagnostics;
 
 namespace ScoreBroad;
 
@@ -30,8 +30,8 @@ public partial class Team : PanelContainer {
         }
     }
 
-    [Export] public string timerEsplasedTimeExportedString {
-        get => timerEsplasedTimeString;
+    [Export] public string timerElapsedTimeExportedString {
+        get => timerElapsedTimeString;
 
         set {}
     }
@@ -48,10 +48,10 @@ public partial class Team : PanelContainer {
 
     // vars
 
-    public TimeSpan timerEsplasedTime => timer.Elapsed;
-    public string timerEsplasedTimeString => $"{timerEsplasedTime.Minutes:D2}:{timerEsplasedTime.Seconds:D2}";
+    public TimeSpan timerElapsedTime => timer.Elapsed;
+    public string timerElapsedTimeString => $"{timerElapsedTime.Minutes:D2}:{timerElapsedTime.Seconds:D2}";
 
-    private Stopwatch timer = new Stopwatch();
+    private readonly System.Diagnostics.Stopwatch timer = new System.Diagnostics.Stopwatch();
 
     // nodes
     
@@ -76,7 +76,7 @@ public partial class Team : PanelContainer {
     // functions
 
     public override void _Process(double delta) {
-        timerLabel.Text = timerEsplasedTimeString;
+        timerLabel.Text = timerElapsedTimeString;
     }
 
 

@@ -21,21 +21,17 @@
         <EmbeddedResource Remove="FMSCommandInputProcess/**" />
         <None Remove="FMSCommandInputProcess/**" />
     </ItemGroup>
-
+    
     <Target Name="CopyCommandInput" AfterTargets="Build">
         <ItemGroup>
             <CommandInputFiles Include="$(MSBuildProjectDirectory)\FMSCommandInputProcess\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
         </ItemGroup>
 
-        <Copy
-            SourceFiles="@(CommandInputFiles)"
-            DestinationFiles="@(CommandInputFiles->'$(OutDir)FMSCommandInputProcess\%(RecursiveDir)%(Filename)%(Extension)')" />
+        <Copy SourceFiles="@(CommandInputFiles)" DestinationFiles="@(CommandInputFiles->'$(OutDir)FMSCommandInputProcess\%(RecursiveDir)%(Filename)%(Extension)')" />
     </Target>
 
     <Target Name="CopyEnvToProjectRoot" BeforeTargets="Build">
-    <Copy SourceFiles="..\MissionToMarsCommon\.env"
-            DestinationFolder="$(MSBuildProjectDirectory)"
-            SkipUnchangedFiles="false" />
+    <Copy SourceFiles="..\MissionToMarsCommon\.env" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="false" />
     </Target>
 
 

@@ -118,7 +118,7 @@ public static partial class Debugger {
 	) {
         if (!pCondition) { return false; }
 
-        fatalError($"<Condition failed: {pConditionString}> " + pMessage, pErrorCode, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+        fatalError($"<Condition met: {pConditionString}> " + pMessage, pErrorCode, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
 
         return true;
     }
@@ -133,7 +133,7 @@ public static partial class Debugger {
 	) {
         if (!pCondition) { return false; }
 
-        print($"<Condition failed: {pConditionString}> " + pMessage, pErrorLevel:ErrorLevel.ERROR, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+        print($"<Condition met: {pConditionString}> " + pMessage, pErrorLevel:ErrorLevel.ERROR, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
 
         return true;
 
@@ -146,7 +146,7 @@ public static partial class Debugger {
 		[CallerFilePath] string pFilePath = "",
 		[CallerLineNumber] int pLineNumber = -1
 	) {
-        fatalError($"<Condition failed: {pCondition}> ", pErrorCode, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+        fatalError($"<Condition met: {pCondition}> ", pErrorCode, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
 
         return true;
     }
@@ -157,7 +157,7 @@ public static partial class Debugger {
 		[CallerFilePath] string pFilePath = "",
 		[CallerLineNumber] int pLineNumber = -1
 	) {
-        print($"<Condition failed: {pCondition}> ", pErrorLevel:ErrorLevel.ERROR, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+        print($"<Condition met: {pCondition}> ", pErrorLevel:ErrorLevel.ERROR, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
 
         return true;
     }
@@ -165,7 +165,7 @@ public static partial class Debugger {
     // functions
 
     // If your are wondering why theres not way to print without newlines...
-    // Guess what? Godot does not support I was genuinely appalled by learning this
+    // Guess what? Godot does not support it! I was genuinely appalled learning this
 
     // What could have been:
 

@@ -3,11 +3,11 @@ using System.Runtime.InteropServices;
 
 namespace MissionToMarsCommon;
 
-[StructLayout(LayoutKind.Explicit, Size = 4)]
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
 public struct ScorePayload : INetworkable {
     public static uint __networkableId { get; set; }
 
-    [FieldOffset(0)] public int score;
+    public int score;
 
     // functions
 

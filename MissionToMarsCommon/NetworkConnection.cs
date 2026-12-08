@@ -34,6 +34,8 @@ public class NetworkConnection : IAsyncDisposable {
 
     // factories
 
+    // TODO: implement listenFor synchronously
+
     public async static Task<NetworkConnection> listenForAsync(
         IPAddress pIPAddress,
         int pPort,
@@ -140,7 +142,7 @@ public class NetworkConnection : IAsyncDisposable {
     public void start() {
         if (Interlocked.Exchange(ref started, 1) != 0) { return; }
 
-        clientTask = handleConnection();
+        clientTask = handleConnection().IfFaultedThrowToTop();
     }
 
     public bool message(Message pMessage) {
@@ -176,19 +178,58 @@ public class NetworkConnection : IAsyncDisposable {
                     
                     Debugger.print($"Client connected: {ipEndPoint}");
 
-                    CancellationTokenSource connectionCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
+                    using CancellationTokenSource connectionCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
                     using NetworkStream stream = tcpClient.GetStream();
+
+                    // Hand shake
+
+                    HandShake myHandShake = new HandShake(NetworkObjectManager.registrySignature);
+
+                    await stream.WriteAsync(myHandShake.asBytes().ToArray(), connectionCts.Token);
+
+                    byte[] otherHandShakeBytes = new byte[Unsafe.SizeOf<HandShake>()];
+
+                    await stream.ReadExactlyAsync(otherHandShakeBytes, connectionCts.Token);
+
+                    HandShake otherHandShake = Unsafe.ReadUnaligned<HandShake>(ref otherHandShakeBytes[0]);
+
+                    if (myHandShake != otherHandShake) {
+
+                        if (role == NetworkConnectionRole.OUTBOUND) {
+                            Debugger.print($"Unable to connect fully to ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
+                            Debugger.print("Hint: The Network Registry is likely being out of sync. Rebuild with the updated code.", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+                            // Kill current client
+                            tcpClient?.Dispose();
+                            tcpClient = null;
+
+                            // Also give up
+                            break;
+                        }
+                        else {
+                            Debugger.print($"Unable to fully accept client ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+                            // Kill current client
+                            tcpClient?.Dispose();
+                            tcpClient = null;
+
+                            // Skip
+                            continue;
+                        }
+                    }
+
+                    // Begin read / write tasks
 
                     Task read = handleRead(stream, connectionCts.Token);
                     Task write = handleWrite(stream, connectionCts.Token);
 
                     try {
                         // Cancel when either finishes
-                        await Task.WhenAny(read, write);
+                        await Task.WhenAny(read, write).AllowCanceled();
 
                         connectionCts.Cancel();
                         
-                        await Task.WhenAll(read, write);
+                        await Task.WhenAll(read, write).AllowCanceled();
                     }
                     catch (OperationCanceledException) {
                         // Expected
@@ -199,11 +240,9 @@ public class NetworkConnection : IAsyncDisposable {
                     catch (SocketException) {
                         // Can happen
                     }
-                    finally {
-                        connectionCts.Dispose();
-                    }
-
                 }
+                
+                // Reconnection handling
 
                 lifetimeCts.Token.ThrowIfCancellationRequested();
                 
@@ -232,7 +271,9 @@ public class NetworkConnection : IAsyncDisposable {
                     Debugger.print($"Connection restored! ({ipEndPoint})", pErrorLevel:Debugger.ErrorLevel.GOOD);
                 }
                 else {
-                    Debugger.print($"Could not restore connection...", pErrorLevel:Debugger.ErrorLevel.FAIL);
+                    Debugger.print($"Could not restore connection to ({ipEndPoint})...", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+                    await Task.Delay(2000, lifetimeCts.Token);
                 }
             }
 
@@ -242,12 +283,6 @@ public class NetworkConnection : IAsyncDisposable {
         }
         catch (OperationCanceledException) {
             // Expected
-        }
-        catch (Exception e) {
-            // Since this method is not really await until shutdown exception sit there until its awaited
-            // Print an error now so it can always be found
-            Debugger.print(e);
-            throw e;
         }
         finally {
             Debugger.print($"Client disconnected ({ipEndPoint})");
@@ -348,6 +383,8 @@ public class NetworkConnection : IAsyncDisposable {
         IPEndPoint localEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
         TcpClient tcpC = new TcpClient(localEndPoint);
 
+        configureTcpClient(tcpC);
+
         try {
 
             if (pTimeout == default) { pTimeout = TimeSpan.FromSeconds(5); }
@@ -409,6 +446,8 @@ public class NetworkConnection : IAsyncDisposable {
         IPEndPoint localEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
         TcpClient tcpC = new TcpClient(localEndPoint);
 
+        configureTcpClient(tcpC);
+
         try {
             if (pTimeout == default) { pTimeout = TimeSpan.FromSeconds(5); }
             
@@ -443,6 +482,20 @@ public class NetworkConnection : IAsyncDisposable {
             throw;
         }
     }
+
+    // HACK: Crappy method sharing
+    internal static void configureTcpClient(TcpClient pTcpC) {
+        // Fixes the prison of TIME_WAIT since we are using fixed ports
+        // FIXME: This does not seem to work
+        pTcpC.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+
+        // Enable TCP Keep-Alive
+        // TODO: Figure out way to increase intervals for windows
+        pTcpC.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+        pTcpC.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 1);
+        pTcpC.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 1);
+        pTcpC.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 1);
+    }
     
     // lifetime
 
@@ -456,7 +509,7 @@ public class NetworkConnection : IAsyncDisposable {
         lifetimeCts.Cancel();
         
         // Wait for remaining events
-        await (clientTask ?? Task.CompletedTask);
+        await (clientTask.AllowCanceled() ?? Task.CompletedTask);
         
         // Interrupt pending network operations
         tcpClient?.Dispose();

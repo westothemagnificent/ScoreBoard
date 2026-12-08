@@ -1,6 +1,10 @@
 using System;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using Nethermind.Int256;
 
 namespace MissionToMarsCommon;
 
@@ -11,6 +15,8 @@ public static class NetworkObjectManager {
     public const uint ALWAYS_INVALID_ID = 0;
     public const uint STARTING_ID = ALWAYS_INVALID_ID + 1;
 
+    public static readonly Int256 registrySignature;
+
     // vars
 
     private static Dictionary<uint, Type> networkables = new Dictionary<uint, Type>();
@@ -18,12 +24,11 @@ public static class NetworkObjectManager {
     // Starts at 1. So 0 is used for invalid
     private static uint idCounter = STARTING_ID; // 1
 
+    private static int isRegistrationComplete;
+
     ////////////////////////////////////////////////////////
-
+    
     static NetworkObjectManager() {
-        // Add networkable objects here
-        // DO NOT REORDER REGISTER CALLS
-
         Debugger.print(
             "****** Beginning Networkable registration... ******",
             pErrorLevel:Debugger.ErrorLevel.NONE,
@@ -32,23 +37,39 @@ public static class NetworkObjectManager {
 
         Debugger.print($"Networkable ids start at {STARTING_ID}");
 
-        register<ScorePayload>();
+        //////////
+
+        // Add networkable objects here
+        // DO NOT REORDER REGISTER CALLS
+        
+        //register<ScorePayload>();
+
+        //////////
 
         Debugger.print(
             $"****** All Networkable registration completed! Registry contains: {idCounter - 1} Networkable(s). ******",
             pErrorLevel:Debugger.ErrorLevel.NONE,
             pCallerInfoMode:Debugger.CallerInfoMode.NONE
         );
+
+        registrySignature = generateRegistrySignature();
+
+        Interlocked.Exchange(ref isRegistrationComplete, 1);
     }
 
     ////////////////////////////////////////////////////////
     
-    // functions
+    // api
 
     // forces C# to alloc NetworkObjectManager so that its ready
-   public static int warmUp() { return 0; }
+    public static int warmUp() { return 0; }
 
     public static bool register<T>() where T : struct, INetworkable {
+        if (Volatile.Read(ref isRegistrationComplete) == 1) {
+            Debugger.fatalError($"Can not register networkable outside of NetworkObjectManager's constructor", ErrorCodes.NETWORK_ERROR_UNABLE_REGISTER_NETWORKABLE);
+            return false;
+        }
+
         Type type = typeof(T);
 
         // Hard fail
@@ -116,6 +137,32 @@ public static class NetworkObjectManager {
     public static bool isNetworkableIdValid(uint pId) {
         return pId != ALWAYS_INVALID_ID && networkables.ContainsKey(pId);
     }
+    
+    // functions
+    
+    private static Int256 generateRegistrySignature() {
+
+        StringBuilder builder = new StringBuilder();
+
+        //                                         vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv Order by id
+        foreach (KeyValuePair<uint, Type> entry in networkables.OrderBy(p => p.Key)) {
+
+            uint id = entry.Key;
+            Type type = entry.Value;
+
+            builder.Append(id);
+            builder.Append('|');
+            builder.Append(type.FullName);
+            builder.Append('|');
+            builder.Append(Marshal.SizeOf(type));
+            builder.AppendLine();
+        }
+
+        Int256 hash = new Int256(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())), isBigEndian:true);
+
+        return hash;
+    }
+
 
     // helpers
     
@@ -131,5 +178,5 @@ public static class NetworkObjectManager {
     private static bool isRawTypeNetworkable<T>() where T : struct, INetworkable {
         return true;
     }
-
+    
 }
