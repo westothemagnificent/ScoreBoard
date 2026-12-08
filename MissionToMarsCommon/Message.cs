@@ -9,7 +9,7 @@ public unsafe class Message {
 
     // vars
 
-    public CommandFlags commandFlags {get; private set;}
+    public MessageFlags commandFlags {get; private set;}
     public string commandName {get; private set;}
 
     // payload
@@ -23,8 +23,8 @@ public unsafe class Message {
     // functions
 
     public static Message create(
-        CommandFlags pCommandFlags,
         string pCommandName,
+        MessageFlags pCommandFlags = MessageFlags.NONE,
         INetworkable pPayload = null
     ) {
         if (pPayload == null) {
@@ -41,7 +41,7 @@ public unsafe class Message {
     }
 
     protected static Message create(
-        CommandFlags pCommandFlags,
+        MessageFlags pCommandFlags,
         string pCommandName,
         bool pHasPayload,
         Type pPayloadType,
@@ -116,8 +116,8 @@ public unsafe class Message {
     }
 
     // FIXME: Add more safe guards
-    public T getPayload<T>() where T : struct, INetworkable {
-        if (!hasPayload || NetworkObjectManager.getNetworkableId<T>() != NetworkObjectManager.getNetworkableId(payloadType)) { return default; }
+    public T? getPayload<T>() where T : struct, INetworkable {
+        if (!hasPayload || NetworkObjectManager.getNetworkableId<T>() != NetworkObjectManager.getNetworkableId(payloadType)) { return null; }
 
         return MemoryMarshal.Read<T>(payload);
     }
@@ -134,7 +134,7 @@ public unsafe class Message {
 // keep payload size in sync with NetworkConstants.MESSAGE_PAYLOAD_SIZE
 // make sure this stays cleanly divisible by the network buffer size
 [StructLayout(LayoutKind.Explicit, Size = 256)] public unsafe struct RawMessage {
-    [FieldOffset(0)] public CommandFlags commandFlags; // 1 byte
+    [FieldOffset(0)] public MessageFlags commandFlags; // 1 byte
     [FieldOffset(1)] public byte hasPayload; // 1 byte
     [FieldOffset(2)] public byte payloadType; // 1 byte
     

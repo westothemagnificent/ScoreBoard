@@ -65,15 +65,23 @@ internal class NetworkListener : IAsyncDisposable {
         tcpListener = new TcpListener(localAddress, port);
     }
 
-    public void whenIncomingConnection(IncomingConnectionEvent connectionEvent) {
-        incomingConnectionEvent += connectionEvent;
+    // events
+
+    public void whenIncomingConnection(IncomingConnectionEvent pEvent) {
+        incomingConnectionEvent += pEvent;
     }
+
+    public void removeWhenIncomingConnection(IncomingConnectionEvent pEvent) {
+        incomingConnectionEvent -= pEvent;
+    }
+
+    // util
 
     public Task<TcpClient> waitFor(IPAddress pIp, int pPort) {
         return waitFor(new IPEndPoint(pIp, pPort));
     }
 
-    public async Task<TcpClient> waitFor(IPEndPoint endPoint) {
+    public async Task<TcpClient> waitFor(IPEndPoint pEndPoint) {
         TaskCompletionSource<TcpClient> tcs = new(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
@@ -84,7 +92,7 @@ internal class NetworkListener : IAsyncDisposable {
                 return;
             }
 
-            if (!remoteEndPoint.Equals(endPoint)) {
+            if (!remoteEndPoint.Equals(pEndPoint)) {
                 pTcpC.Dispose();
                 return;
             }
@@ -154,4 +162,4 @@ internal class NetworkListener : IAsyncDisposable {
 }
 
 
-public delegate void IncomingConnectionEvent(TcpClient potentialClient);
+public delegate void IncomingConnectionEvent(TcpClient pPotentialClient);

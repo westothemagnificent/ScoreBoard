@@ -14,18 +14,24 @@ public partial class Global : Node {
 
     // godot functions
 
-    public override async void _Ready() {
+    public override void _Ready() {
         NetworkObjectManager.warmUp();
         
-        FMS = await NetworkConnection.connectToAsync(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT, pLocalPort:NetworkConstants.JCD_PORT);
+        // We block so that there is a valid NetworkConnection always available
+        FMS = NetworkConnection.connectTo(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT, pLocalPort:NetworkConstants.JCD_PORT);
+
+        FMS.whenConnected(
+            (bool pFirstConnection) => {
+                Debugger.print("Sending message");
+                FMS.message(Message.create("HelloFMS"));
+            }
+        );
 
         FMS.start();
-
-        FMS.message(Message.create(CommandFlags.URGENT, "JSD_HelloFMS"));
     }
 
-    public override void _ExitTree() {
-        _ = FMS.DisposeAsync();
+    public override async void _ExitTree() {
+        await FMS.DisposeAsync();
     }
 
     // functions

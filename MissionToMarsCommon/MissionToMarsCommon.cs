@@ -47,9 +47,8 @@ public enum AllTeams {
     SATURN
 }
 
-public enum CommandFlags : byte {
+public enum MessageFlags : byte {
     GET = 1 << 0,
     PUBLISH = 1 << 1,
-    URGENT = 1 << 2,
     NONE = 0
 }

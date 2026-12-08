@@ -14,19 +14,21 @@ public class FMS {
     // private static readonly TaskCompletionSource<bool> allDevicesConnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public static async Task Main() {
-        
         NetworkObjectManager.warmUp();
-
-        await connectToDevices();
-
+        
         // NamedPipeServerStream pipe = startCommandInputProcess();
         // _ = handleCommands(pipe);
 
         //await connectToDevices();
+
+        await connectToDevices();
+
         
-        JSD.when("JSD_HelloFMS", (MessageContext messageContext) => {
-            Debugger.print("Hi, JSD");
+        JSD.when("HelloFMS", (MessageContext pMessageContext) => {
+            Debugger.print("Hello, JSD");
         });
+
+        startDevices();
         
         await Task.Delay(Timeout.Infinite);
     }
@@ -58,13 +60,13 @@ public class FMS {
         // TODO: FIXME: Uncomment when tablet networking is ready
         // TB1 = await TB1Task;
         // TB2 = await TB2Task;
+    }
 
+    private static async Task startDevices() {
         JSD.start();
         // TODO: FIXME: Uncomment when tablet networking is ready
         // TB1.start();
         // TB2.start();
-
-        Debugger.print("All devices connected!", pErrorLevel:Debugger.ErrorLevel.GOOD);
     }
 
     private static NamedPipeServerStream startCommandInputProcess() {

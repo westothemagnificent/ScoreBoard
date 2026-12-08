@@ -32,6 +32,12 @@ public class NetworkConnection : IAsyncDisposable {
 
     private readonly Dictionary<string, List<WhenMessageEvent>> whenMessageEvents = new();
 
+    private event ConnectedEvent connectedEvent;
+    private event ConnectionLostEvent connectionLostEvent;
+    private event ConnectionRestoredEvent connectionRestoredEvent;
+    private event ConnectionRestoreFailedEvent connectionRestoreFailedEvent;
+    private event ConnectionDoneEvent connectionDoneEvent;
+
     // factories
 
     // TODO: implement listenFor synchronously
@@ -142,7 +148,7 @@ public class NetworkConnection : IAsyncDisposable {
     public void start() {
         if (Interlocked.Exchange(ref started, 1) != 0) { return; }
 
-        clientTask = handleConnection().IfFaultedThrowToTop();
+        clientTask = handleClient().IfFaultedThrowToTop();
     }
 
     public bool message(Message pMessage) {
@@ -154,8 +160,12 @@ public class NetworkConnection : IAsyncDisposable {
         return true;
     }
 
+    // event functions
+
+    // adding
+
     public void when(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
-        if (pWhenMessageEvent == null) { return; }
+        if (pWhenMessageEvent == null || string.IsNullOrEmpty(pMessageName)) { return; }
 
         bool hasOtherSubscribers = !whenMessageEvents.TryAdd(pMessageName, new List<WhenMessageEvent> {pWhenMessageEvent} );
 
@@ -164,118 +174,66 @@ public class NetworkConnection : IAsyncDisposable {
         }
     }
 
+    public void whenConnected(ConnectedEvent pEvent) {
+        connectedEvent += pEvent;
+    }
+
+    public void whenConnectionLost(ConnectionLostEvent pEvent) {
+        connectionLostEvent += pEvent;
+    }
+
+    public void whenConnectionRestored(ConnectionRestoredEvent pEvent) {
+        connectionRestoredEvent += pEvent;
+    }
+
+    public void whenConnectionRestoreFailed(ConnectionRestoreFailedEvent pEvent) {
+        connectionRestoreFailedEvent += pEvent;
+    }
+
+    public void whenConnectionDoneEvent(ConnectionDoneEvent pEvent) {
+        connectionDoneEvent += pEvent;
+    }
+    
+    // removing
+
+    public void removeWhen(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        if (pWhenMessageEvent == null || string.IsNullOrEmpty(pMessageName)) { return; }
+
+        if (whenMessageEvents.TryGetValue(pMessageName, out List<WhenMessageEvent> list)) {
+            list.Remove(pWhenMessageEvent);
+        }
+    }
+
+    public void removeWhenConnected(ConnectedEvent pEvent) {
+        connectedEvent -= pEvent;
+    }
+
+    public void removeWhenConnectionLost(ConnectionLostEvent pEvent) {
+        connectionLostEvent -= pEvent;
+    }
+
+    public void removeWhenConnectionRestored(ConnectionRestoredEvent pEvent) {
+        connectionRestoredEvent -= pEvent;
+    }
+
+    public void removeWhenConnectionRestoreFailed(ConnectionRestoreFailedEvent pEvent) {
+        connectionRestoreFailedEvent -= pEvent;
+    }
+
+    public void removeWhenConnectionDoneEvent(ConnectionDoneEvent pEvent) {
+        connectionDoneEvent -= pEvent;
+    }
+
     // functions
 
-    private async Task handleConnection() {
-        CancellationTokenSource eventCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
-
+    private async Task handleClient() {
         try {
+            CancellationTokenSource eventCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
+            
             Task events = handleEvents(eventCts.Token);
+            Task connection = handleConnection(lifetimeCts.Token);
 
-            while (!lifetimeCts.IsCancellationRequested) {
-
-                if (connected) {
-                    
-                    Debugger.print($"Client connected: {ipEndPoint}");
-
-                    using CancellationTokenSource connectionCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
-                    using NetworkStream stream = tcpClient.GetStream();
-
-                    // Hand shake
-
-                    HandShake myHandShake = new HandShake(NetworkObjectManager.registrySignature);
-
-                    await stream.WriteAsync(myHandShake.asBytes().ToArray(), connectionCts.Token);
-
-                    byte[] otherHandShakeBytes = new byte[Unsafe.SizeOf<HandShake>()];
-
-                    await stream.ReadExactlyAsync(otherHandShakeBytes, connectionCts.Token);
-
-                    HandShake otherHandShake = Unsafe.ReadUnaligned<HandShake>(ref otherHandShakeBytes[0]);
-
-                    if (myHandShake != otherHandShake) {
-
-                        if (role == NetworkConnectionRole.OUTBOUND) {
-                            Debugger.print($"Unable to connect fully to ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
-                            Debugger.print("Hint: The Network Registry is likely being out of sync. Rebuild with the updated code.", pErrorLevel:Debugger.ErrorLevel.FAIL);
-
-                            // Kill current client
-                            tcpClient?.Dispose();
-                            tcpClient = null;
-
-                            // Also give up
-                            break;
-                        }
-                        else {
-                            Debugger.print($"Unable to fully accept client ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
-
-                            // Kill current client
-                            tcpClient?.Dispose();
-                            tcpClient = null;
-
-                            // Skip
-                            continue;
-                        }
-                    }
-
-                    // Begin read / write tasks
-
-                    Task read = handleRead(stream, connectionCts.Token);
-                    Task write = handleWrite(stream, connectionCts.Token);
-
-                    try {
-                        // Cancel when either finishes
-                        await Task.WhenAny(read, write).AllowCanceled();
-
-                        connectionCts.Cancel();
-                        
-                        await Task.WhenAll(read, write).AllowCanceled();
-                    }
-                    catch (OperationCanceledException) {
-                        // Expected
-                    }
-                    catch (IOException) {
-                        // Expected if disconnected forcefully (Like a crash from the other computer)
-                    }
-                    catch (SocketException) {
-                        // Can happen
-                    }
-                }
-                
-                // Reconnection handling
-
-                lifetimeCts.Token.ThrowIfCancellationRequested();
-                
-                Debugger.print($"Reconnecting to {ipEndPoint}...");
-
-                // Release old tcp client
-                tcpClient?.Dispose();
-                tcpClient = null;
-                
-                TcpClient newClient;
-
-                if (role == NetworkConnectionRole.INBOUND) {
-                    // Careful ordering
-                    Task<TcpClient> waitTask = listenerForInbound.waitFor(ipEndPoint);
-                    listenerForInbound.start();
-                    newClient = await waitTask;
-                    await listenerForInbound.stop();
-                }
-                else {
-                    newClient = await tcpConnectToAsync(ipEndPoint, pLocalPort:localPort);
-                }
-
-                tcpClient = newClient;
-
-                if (connected) {
-                    Debugger.print($"Connection restored! ({ipEndPoint})", pErrorLevel:Debugger.ErrorLevel.GOOD);
-                }
-                else {
-                    Debugger.print($"Could not restore connection to ({ipEndPoint})...", pErrorLevel:Debugger.ErrorLevel.FAIL);
-
-                    await Task.Delay(2000, lifetimeCts.Token);
-                }
-            }
+            await connection;
 
             eventCts.Cancel();
 
@@ -284,9 +242,130 @@ public class NetworkConnection : IAsyncDisposable {
         catch (OperationCanceledException) {
             // Expected
         }
-        finally {
-            Debugger.print($"Client disconnected ({ipEndPoint})");
+    }
+
+    private async Task handleConnection(CancellationToken pLifetimeToken) {
+        bool firstConnectionFlag = true;
+
+        while (!pLifetimeToken.IsCancellationRequested) {
+
+            if (connected) {
+
+                using CancellationTokenSource connectionCts = CancellationTokenSource.CreateLinkedTokenSource(pLifetimeToken);
+                using NetworkStream stream = tcpClient.GetStream();
+
+                // Hand shake
+
+                HandShake myHandShake = new HandShake(NetworkObjectManager.registrySignature);
+
+                await stream.WriteAsync(myHandShake.asBytes().ToArray(), connectionCts.Token);
+
+                byte[] otherHandShakeBytes = new byte[Unsafe.SizeOf<HandShake>()];
+
+                await stream.ReadExactlyAsync(otherHandShakeBytes, connectionCts.Token);
+
+                HandShake otherHandShake = Unsafe.ReadUnaligned<HandShake>(ref otherHandShakeBytes[0]);
+
+                if (myHandShake != otherHandShake) {
+
+                    if (role == NetworkConnectionRole.OUTBOUND) {
+                        Debugger.print($"Unable to connect fully to ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
+                        Debugger.print("Hint: The Network Registry is likely being out of sync. Rebuild with the updated code.", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+                        // Kill current client
+                        tcpClient?.Dispose();
+                        tcpClient = null;
+
+                        // Also give up
+                        break;
+                    }
+                    else {
+                        Debugger.print($"Unable to fully accept client ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+                        // Kill current client
+                        tcpClient?.Dispose();
+                        tcpClient = null;
+
+                        // Skip
+                        continue;
+                    }
+                }
+
+                // Begin read / write tasks
+
+                Task read = handleRead(stream, connectionCts.Token);
+                Task write = handleWrite(stream, connectionCts.Token);
+                
+                connectedEvent?.Invoke(firstConnectionFlag);
+                firstConnectionFlag = false;
+
+                Debugger.print($"Client connected: {ipEndPoint}");
+
+                try {
+
+                    // Cancel when either finishes
+                    await Task.WhenAny(read, write).AllowCanceled();
+
+                    connectionCts.Cancel();
+                    
+                    await Task.WhenAll(read, write).AllowCanceled();
+                }
+                catch (OperationCanceledException) {
+                    // Expected
+                }
+                catch (IOException) {
+                    // Expected if disconnected forcefully (Like a crash from the other computer)
+                }
+                catch (SocketException) {
+                    // Can happen
+                }
+            }
+            
+            // Reconnection handling
+
+            pLifetimeToken.ThrowIfCancellationRequested();
+
+            connectionLostEvent?.Invoke();
+            
+            Debugger.print($"Reconnecting to {ipEndPoint}...");
+
+            // Release old tcp client
+            tcpClient?.Dispose();
+            tcpClient = null;
+            
+            TcpClient newClient;
+
+            if (role == NetworkConnectionRole.INBOUND) {
+                // Careful ordering
+                Task<TcpClient> waitTask = listenerForInbound.waitFor(ipEndPoint);
+                listenerForInbound.start();
+                newClient = await waitTask;
+                await listenerForInbound.stop();
+            }
+            else {
+                newClient = await tcpConnectToAsync(ipEndPoint, pLocalPort:localPort);
+            }
+
+            tcpClient = newClient;
+
+            if (connected) {
+                connectionRestoredEvent?.Invoke();
+
+                Debugger.print($"Connection restored! ({ipEndPoint})", pErrorLevel:Debugger.ErrorLevel.GOOD);
+            }
+            else {
+                connectionRestoreFailedEvent?.Invoke();
+
+                Debugger.print($"Could not restore connection to ({ipEndPoint})...", pErrorLevel:Debugger.ErrorLevel.FAIL);
+                
+                // Retry again in 2 seconds
+                await Task.Delay(2000, pLifetimeToken);
+            }
         }
+        
+        connectionDoneEvent?.Invoke();
+
+        Debugger.print($"Client disconnected ({ipEndPoint})");
     }
 
     private async Task handleRead(NetworkStream pStream, CancellationToken pToken) {
@@ -519,7 +598,13 @@ public class NetworkConnection : IAsyncDisposable {
     }
 }
 
-public delegate void WhenMessageEvent(MessageContext context);
+public delegate void WhenMessageEvent(MessageContext pContext);
+
+public delegate void ConnectedEvent(bool pFirstConnection);
+public delegate void ConnectionLostEvent();
+public delegate void ConnectionRestoredEvent();
+public delegate void ConnectionRestoreFailedEvent();
+public delegate void ConnectionDoneEvent();
 
 public struct MessageContext {
     // data
