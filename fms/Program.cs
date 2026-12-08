@@ -11,20 +11,21 @@ public class FMS {
     public static NetworkConnection TB1 {get; private set;}
     public static NetworkConnection TB2 {get; private set;}
 
-    private static readonly TaskCompletionSource<bool> allDevicesConnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // private static readonly TaskCompletionSource<bool> allDevicesConnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public static async Task Main() {
         
         NetworkObjectManager.warmUp();
 
-        NamedPipeServerStream pipe = startCommandInputProcess();
-        _ = handleCommands(pipe);
-
         await connectToDevices();
+
+        // NamedPipeServerStream pipe = startCommandInputProcess();
+        // _ = handleCommands(pipe);
+
+        //await connectToDevices();
         
         JSD.when("JSD_HelloFMS", (MessageContext messageContext) => {
             Debugger.print("Hi, JSD");
-            _ = messageContext.thisConnection.DisposeAsync();
         });
         
         await Task.Delay(Timeout.Infinite);
@@ -43,21 +44,27 @@ public class FMS {
         TB1 = null;
         TB2 = null;
 
-        using NetworkListener listener = 
-            NetworkListener.openPort(NetworkConstants.FMS_PORT, pHandler:handleIncomingConnections, pLocalAddress:NetworkConstants.FMS_IP);
+        Task<NetworkConnection> JSDTask =
+            NetworkConnection.listenForAsync(NetworkConstants.JSD_IP, NetworkConstants.JCD_PORT, pLocalPort:NetworkConstants.FMS_PORT);
         
-        _ = listener.listen();
+        // TODO: FIXME: Uncomment when tablet networking is ready
+        // Task<NetworkConnection> TB1Task =
+        //     NetworkConnection.listenForAsync(NetworkConstants.TB1_IP, NetworkConstants.TB1_PORT, pLocalPort:NetworkConstants.FMS_PORT);
         
-        listener.whenConnection(clientConnected);
+        // Task<NetworkConnection> TB2Task =
+        //     NetworkConnection.listenForAsync(NetworkConstants.TB2_IP, NetworkConstants.TB2_PORT, pLocalPort:NetworkConstants.FMS_PORT);
+        
+        JSD = await JSDTask;
+        // TODO: FIXME: Uncomment when tablet networking is ready
+        // TB1 = await TB1Task;
+        // TB2 = await TB2Task;
 
-        await allDevicesConnected.Task;
+        JSD.start();
+        // TODO: FIXME: Uncomment when tablet networking is ready
+        // TB1.start();
+        // TB2.start();
 
         Debugger.print("All devices connected!", pErrorLevel:Debugger.ErrorLevel.GOOD);
-
-        Debugger.print("Shutting down open ports...");
-
-        listener.releaseControl();
-        await listener.DisposeAsync();
     }
 
     private static NamedPipeServerStream startCommandInputProcess() {
@@ -124,84 +131,6 @@ public class FMS {
             if (command == null) break;
 
             Debugger.print($"Executing command: {command}");
-        }
-    }
-
-    private static void clientConnected(NetworkConnection networkConnection) {
-        if (networkConnection.tcpClient.Client.RemoteEndPoint is not IPEndPoint remoteEndPoint) {
-            Debugger.fatalIfNow("Connection has no remote end point! This should be impossible now!", ErrorCodes.NETWORK_ERROR_GENERIC);
-            return;
-        }
-
-        IPAddress ip = remoteEndPoint.Address.MapToIPv4();
-
-        // IP Addresses do not overload == for some reason...
-        if (ip.Equals(NetworkConstants.JSD_IP)) {
-            Debugger.print("JSD Connected!");
-            JSD = networkConnection;
-        }
-        else if (ip.Equals(NetworkConstants.TB1_IP)) {
-            Debugger.print("TB1 Connected!");
-            TB1 = networkConnection;
-        }
-        else if (ip.Equals(NetworkConstants.TB2_IP)) {
-            Debugger.print("TB2 Connected!");
-            TB2 = networkConnection;
-        }
-        else {
-            Debugger.fatalIfNow("Connection is not assigned in clientConnected! This should be impossible now!", ErrorCodes.NETWORK_ERROR_GENERIC);
-            return;
-        }
-
-        // FIXME: Once tablets are done use this:
-        // if (JSD != null && TB1 != null && TB2 != null) {
-        //     allDevicesConnected.TrySetResult(true);
-        // }
-
-        if (JSD != null) {
-            allDevicesConnected.TrySetResult(true);
-        }
-    }
-
-    private static bool handleIncomingConnections(TcpClient tcpClient) {
-        if (tcpClient.Client.RemoteEndPoint is not IPEndPoint remoteEndPoint) {
-            Debugger.print("Rejected incoming connection: No remote end point", pErrorLevel:Debugger.ErrorLevel.WARNING);
-            return false;
-        }
-
-        IPAddress ip = remoteEndPoint.Address.MapToIPv4();
-
-        // IP Addresses do not overload == for some reason...
-        if (ip.Equals(NetworkConstants.JSD_IP)) {
-
-            if (JSD != null) {
-                Debugger.print("Rejected incoming connection: JSD is already connected");
-                return false;
-            }
-
-            return true;
-        }
-        else if (ip.Equals(NetworkConstants.TB1_IP)) {
-
-            if (TB1 != null) {
-                Debugger.print("Rejected incoming connection: TB1 is already connected");
-                return false;
-            }
-
-            return true;
-        }
-        else if (ip.Equals(NetworkConstants.TB2_IP)) {
-
-            if (TB2 != null) {
-                Debugger.print("Rejected incoming connection: TB2 is already connected");
-                return false;
-            }
-
-            return true;
-        }
-        else {
-            Debugger.print("Rejected incoming connection: Not on whitelist", pErrorLevel:Debugger.ErrorLevel.WARNING);
-            return false;
         }
     }
 }

@@ -1,146 +1,119 @@
 using System;
 using System.Net;
 using System.Net.Sockets;
-using System.Threading.Channels;
 
 namespace MissionToMarsCommon;
 
-public class NetworkListener : IDisposable, IAsyncDisposable {
+internal class NetworkListener : IAsyncDisposable {
 
     // vars
 
-    public int started {get; private set;}
     public TcpListener tcpListener {get; private set;}
     public int port {get; private set;}
+    public IPAddress localAddress {get; private set;}
 
     public Task listenTask {get; private set;}
 
+    private int started;
     private int disposed;
 
-    private readonly object drainingConnectionsLock = new object();
+    private readonly CancellationTokenSource lifetimeCts = new();
+    private CancellationTokenSource listenCts;
 
-    private IncomingConnectionHandler incomingConnectionHandler;
+    // events
 
-    private Channel<NetworkConnection> connections = Channel.CreateUnbounded<NetworkConnection>();
-    private Channel<TcpClient> incomingConnections = Channel.CreateUnbounded<TcpClient>();
-
-    private readonly CancellationTokenSource cts = new();
-
-    // delegates
-
-    public delegate bool IncomingConnectionHandler(TcpClient potentialClient);
-
-    public delegate void ClientConnectedEvent(NetworkConnection client);
-    
-    private event ClientConnectedEvent clientConnected;
+    private event IncomingConnectionEvent incomingConnectionEvent;
 
     // factories
 
     public static NetworkListener openPort(
         int pPort,
-        IncomingConnectionHandler pHandler = default,
-        IPAddress pLocalAddress = default,
-        int pConnectionsChannelCap = 0,
-        int pIncomingConnectionsChannelCap = 3
+        IPAddress pLocalAddress = default
     ) {
         if (pLocalAddress == default) { pLocalAddress = IPAddress.Any; }
-        if (pHandler == default) { pHandler = defaultIncomingConnectionHandler; }
 
         NetworkListener listener = new NetworkListener();
 
         listener.tcpListener = new TcpListener(pLocalAddress, pPort);
         listener.port = pPort;
-        listener.incomingConnectionHandler = pHandler;
-
-        if (pConnectionsChannelCap == 0) {
-            listener.connections = Channel.CreateUnbounded<NetworkConnection>();
-        }
-        else {
-            listener.connections = Channel.CreateBounded<NetworkConnection>(pConnectionsChannelCap);
-        }
-
-        if (pIncomingConnectionsChannelCap == 0) {
-            listener.incomingConnections = Channel.CreateUnbounded<TcpClient>();
-        }
-        else {
-            listener.incomingConnections = Channel.CreateBounded<TcpClient>(pIncomingConnectionsChannelCap);
-        }
+        listener.localAddress = pLocalAddress;
 
         return listener;
     }
 
     // api
 
-    public Task listen() {
-        if (Interlocked.Exchange(ref disposed, 1) != 0) { return listenTask; }
+    public void start() {
+        if (Interlocked.Exchange(ref started, 1) != 0) { return; }
 
+        listenCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
+        
         tcpListener.Start();
 
-        listenTask = handleListening(cts.Token);
-
-        return listenTask;
+        listenTask = handleListening();
     }
 
-    public void whenConnection(ClientConnectedEvent clientConnectedEvent) {
-        clientConnected += clientConnectedEvent;
-    }
-
-    // releases control of all current connections the to consumer. Giving the consumer control over lifetime
-    public List<NetworkConnection> releaseControl() {
-        List<NetworkConnection> released = new();
+    public async Task stop() {
+        if (Interlocked.Exchange(ref started, 0) != 1) { return; }
         
-        lock (drainingConnectionsLock) {
-            if (Volatile.Read(ref disposed) == 1) { return released; }
-            
-            while (connections.Reader.TryRead(out NetworkConnection connection)) {
-                released.Add(connection);
+        listenCts.Cancel();
+        
+        await listenTask;
+        
+        // Restart listener
+        tcpListener.Dispose();
+        tcpListener = new TcpListener(localAddress, port);
+    }
+
+    public void whenIncomingConnection(IncomingConnectionEvent connectionEvent) {
+        incomingConnectionEvent += connectionEvent;
+    }
+
+    public Task<TcpClient> waitFor(IPAddress pIp, int pPort) {
+        return waitFor(new IPEndPoint(pIp, pPort));
+    }
+
+    public async Task<TcpClient> waitFor(IPEndPoint endPoint) {
+        TaskCompletionSource<TcpClient> tcs = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+        void handler(TcpClient pTcpC) {
+            if (pTcpC.Client.RemoteEndPoint is not IPEndPoint remoteEndPoint) {
+                pTcpC.Dispose();
+                return;
             }
+
+            if (!remoteEndPoint.Equals(endPoint)) {
+                pTcpC.Dispose();
+                return;
+            }
+
+            incomingConnectionEvent -= handler;
+            tcs.TrySetResult(pTcpC);
         }
 
-        return released;
+        incomingConnectionEvent += handler;
+
+        return await tcs.Task;
     }
 
     // functions
 
-    private async Task handleListening(CancellationToken pToken) {
+    private async Task handleListening() {
         try {
+            Task incoming = handleIncomingConnections(listenCts.Token);
 
-            Task incoming = handleIncomingConnections(pToken);
-            Task connections = handleConnections(pToken);
-
-            // Cancel when either finishes
-            await Task.WhenAny(incoming, connections);
-            
-            cts.Cancel();
-
-            await Task.WhenAll(incoming, connections);
+            await incoming;
         }
         catch (OperationCanceledException) {
             // Expected
         }
+        catch (SocketException) {
+            // Can happen on stop
+        }
         finally {
-            Debugger.print("Disconnecting clients...");
-            
-            cts.Dispose();
-
-            incomingConnections.Writer.TryComplete();
-            connections.Writer.TryComplete();
-
-            while (incomingConnections.Reader.TryRead(out TcpClient incoming)) {
-                incoming.Dispose();
-            }
-
-            List<NetworkConnection> remainingConnections = new();
-
-            lock (drainingConnectionsLock) {
-                while (connections.Reader.TryRead(out NetworkConnection connection)) {
-                    remainingConnections.Add(connection);
-                }
-            }
-
-            foreach (NetworkConnection connection in remainingConnections) {
-                await connection.DisposeAsync();
-            }
+            Debugger.print($"Listener on port {port} shutting down...");
         }
     }
 
@@ -153,7 +126,7 @@ public class NetworkListener : IDisposable, IAsyncDisposable {
             Debugger.print($"Incoming connection: {tcpC.Client.RemoteEndPoint}");
             
             try {
-                await incomingConnections.Writer.WriteAsync(tcpC, pToken);
+                incomingConnectionEvent?.Invoke(tcpC);
             }
             catch {
                 tcpC.Dispose();
@@ -161,57 +134,23 @@ public class NetworkListener : IDisposable, IAsyncDisposable {
             }
         }
     }
-
-    private async Task handleConnections(CancellationToken pToken) {
-        await foreach (TcpClient tcpC in incomingConnections.Reader.ReadAllAsync(pToken)) {
-            
-            // let the handler decide who gets to connect
-            if (!incomingConnectionHandler(tcpC)) {
-                tcpC.Dispose();
-                continue;
-            }
-
-            NetworkConnection connection = NetworkConnection.setupConnection(tcpC);
-                    
-            _ = connection.start();
-            
-            // edge case
-            try {
-                await connections.Writer.WriteAsync(connection, pToken);
-            }
-            catch {
-                connection.Dispose();
-                throw;
-            }
-
-            clientConnected?.Invoke(connection);
-        }
-    }
-
-    // all connections allowed
-    private static bool defaultIncomingConnectionHandler(TcpClient tcpClient) => true;
-
     public async ValueTask DisposeAsync() {
-        if (Volatile.Read(ref disposed) == 1) { return; }
+        if (Interlocked.Exchange(ref disposed, 1) != 0) { return; }
         
-        Dispose();
+        // Shutdown
+        lifetimeCts.Cancel();
 
         // Wait for remaining events
         await (listenTask ?? Task.CompletedTask);
-    }
-
-    public void Dispose() {
-        if (Interlocked.Exchange(ref disposed, 1) != 0) { return; }
-
-        // Shutdown
-        cts?.Cancel();
-        
-        connections.Writer.TryComplete();
-        incomingConnections.Writer.TryComplete();
 
         // Interrupt pending network operations
-        tcpListener?.Dispose();
+        tcpListener.Dispose();
+        lifetimeCts.Dispose();
+        listenCts.Dispose();
 
         GC.SuppressFinalize(this);
     }
 }
+
+
+public delegate void IncomingConnectionEvent(TcpClient potentialClient);

@@ -2,151 +2,145 @@ using System;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading.Channels;
-using System.Threading.Tasks;
 
 namespace MissionToMarsCommon;
 
-public class NetworkConnection : INetworkConnection {
+public class NetworkConnection : IAsyncDisposable {
     // vars
-
-    public int started {get; private set;}
+    
     public TcpClient tcpClient {get; private set;}
-    public IPEndPoint remoteEndPoint {get; private set;}
+    public IPEndPoint ipEndPoint {get; private set;}
+    public int localPort {get; private set;}
+    public NetworkConnectionRole role {get; private set;}
+
+    public bool connected => tcpClient?.Connected ?? false;
 
     public Task clientTask {get; private set;}
 
+    private NetworkListener listenerForInbound;
+
+    private int started;
     private int disposed;
 
-    private readonly CancellationTokenSource cts = new();
+    private readonly CancellationTokenSource lifetimeCts = new();
 
     private readonly Channel<Message> messagesToRead = Channel.CreateUnbounded<Message>();
     private readonly Channel<Message> messagesToWrite = Channel.CreateUnbounded<Message>();
 
     // events
 
-    public Dictionary<string, List<WhenMessageEvent>> _whenMessageEvents { get; set; } = new();
+    private readonly Dictionary<string, List<WhenMessageEvent>> whenMessageEvents = new();
 
     // factories
+
+    public async static Task<NetworkConnection> listenForAsync(
+        IPAddress pIPAddress,
+        int pPort,
+        int pLocalPort,
+        IPAddress pLocalAddress = default
+    ) {
+        if (pLocalAddress == default) { pLocalAddress = IPAddress.Any; }
+
+        NetworkListener listener = NetworkListener.openPort(pLocalPort, pLocalAddress);
+
+        // Careful ordering
+        Task<TcpClient> waitTask = listener.waitFor(pIPAddress, pPort);
+        listener.start();
+        TcpClient tcpC = await waitTask;
+        await listener.stop();
+
+        NetworkConnection connection =
+            setupConnection(tcpC, listener, pIPAddress, pPort, pLocalPort, NetworkConnectionRole.INBOUND);
+
+        return connection;
+    }
 
     public static NetworkConnection connectTo(
         IPAddress pIPAddress,
         int pPort,
         int pLocalPort = 5000,
-        TimeSpan timeout = default
-    )
-    {
-        IPEndPoint localEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
-        TcpClient tcpC = new TcpClient(localEndPoint);
+        TimeSpan pTimeout = default
+    ) {
+        TcpClient tcpClient = tcpConnectTo(pIPAddress, pPort, pLocalPort:pLocalPort, pTimeout:pTimeout);
 
-        try
-        {
+        NetworkConnection connection =
+            setupConnection(tcpClient, null, pIPAddress, pPort, pLocalPort, NetworkConnectionRole.OUTBOUND);
 
-            if (timeout == default) { timeout = TimeSpan.FromSeconds(5); }
+        return connection;
+    }
 
-            using CancellationTokenSource cts = new CancellationTokenSource(timeout);
-
-            if (pIPAddress == null) { return null; }
-
-            IAsyncResult result = tcpC.BeginConnect(pIPAddress, pPort, null, null);
-            bool success = result.AsyncWaitHandle.WaitOne((int)timeout.TotalMilliseconds, exitContext: true);
-
-            if (!success)
-            {
-                tcpC.Close();
-                throw new OperationCanceledException();
-            }
-
-            tcpC.EndConnect(result);
-
-            NetworkConnection connection = setupConnection(tcpC);
-
-            return connection;
-        }
-        catch (SocketException e)
-        {
-            Debugger.printError($"Connection to {pIPAddress}:{pPort} failed: {e.Message}");
-
-            tcpC.Dispose();
-            return null;
-        }
-        catch (OperationCanceledException)
-        {
-            Debugger.printError($"Connection to {pIPAddress}:{pPort} timed out");
-
-            tcpC.Dispose();
-            return null;
-        }
-        catch
-        {
-            tcpC.Dispose();
-            throw;
-        }
+    public static NetworkConnection connectTo(
+        IPEndPoint endPoint,
+        int pLocalPort = 5000,
+        TimeSpan pTimeout = default
+    ) {
+        return connectTo(endPoint.Address, endPoint.Port, pLocalPort:pLocalPort, pTimeout:pTimeout);
     }
 
     public static async Task<NetworkConnection> connectToAsync(
         IPAddress pIPAddress,
         int pPort,
         int pLocalPort = 5000,
-        TimeSpan timeout = default
+        TimeSpan pTimeout = default
     ) {
-        IPEndPoint targetEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
-        TcpClient tcpC = new TcpClient(targetEndPoint);
+        TcpClient tcpClient = await tcpConnectToAsync(pIPAddress, pPort, pLocalPort:pLocalPort, pTimeout:pTimeout);
 
-        try {
-            if (timeout == default) { timeout = TimeSpan.FromSeconds(5); }
-            
-            using CancellationTokenSource cts = new CancellationTokenSource(timeout);
-            
-            if (pIPAddress == null) { return null; }
+        NetworkConnection connection =
+            setupConnection(tcpClient, null, pIPAddress, pPort, pLocalPort, NetworkConnectionRole.OUTBOUND);
 
-            await tcpC.ConnectAsync(pIPAddress, pPort, cts.Token);
-
-            NetworkConnection connection = setupConnection(tcpC);
-            
-            return connection;
-        }
-        catch (SocketException e) {
-            Debugger.printError($"Connection to {pIPAddress}:{pPort} failed: {e.Message}");
-
-            tcpC.Dispose();
-            return null;
-        }
-        catch (OperationCanceledException) {
-            Debugger.printError($"Connection to {pIPAddress}:{pPort} timed out");
-
-            tcpC.Dispose();
-            return null;
-        }
-        catch {
-            tcpC.Dispose();
-            throw;
-        }
+        return connection;
     }
 
-    public static NetworkConnection setupConnection(TcpClient pTcpC) {
-        if (pTcpC == null) { return null; }
+    public static Task<NetworkConnection> connectToAsync(
+        IPEndPoint endPoint,
+        int pLocalPort = 5000,
+        TimeSpan pTimeout = default
+    ) {
+        return connectToAsync(endPoint.Address, endPoint.Port, pLocalPort:pLocalPort, pTimeout:pTimeout);
+    }
 
+    private static NetworkConnection setupConnection(
+        TcpClient pTcpC,
+        NetworkListener pListener,
+        IPEndPoint pIpEndPoint,
+        int pLocalPort,
+        NetworkConnectionRole pRole
+    ) {
+        return setupConnection(pTcpC, pListener, pIpEndPoint.Address, pIpEndPoint.Port, pLocalPort, pRole);
+    }
+
+    private static NetworkConnection setupConnection(
+        TcpClient pTcpC,
+        NetworkListener pListener,
+        IPAddress pIp,
+        int pPort,
+        int pLocalPort,
+        NetworkConnectionRole pRole
+    ) {
         NetworkConnection connection = new NetworkConnection();
         
         connection.tcpClient = pTcpC;
-        connection.remoteEndPoint = (IPEndPoint) pTcpC.Client.RemoteEndPoint;
+        connection.ipEndPoint = new IPEndPoint(pIp, pPort);
+        connection.localPort = pLocalPort;
+
+        if (pRole == NetworkConnectionRole.OUTBOUND) {
+            connection.role = NetworkConnectionRole.OUTBOUND;
+        }
+        else {
+            connection.role = NetworkConnectionRole.INBOUND;
+            connection.listenerForInbound = pListener;
+        }
         
         return connection;
     }
     
     // api
 
-    public Task start() {
-        if (Interlocked.Exchange(ref disposed, 1) != 0) { return clientTask; }
+    public void start() {
+        if (Interlocked.Exchange(ref started, 1) != 0) { return; }
 
-        clientTask = handleConnection(cts.Token);
-
-        Debugger.print($"Client connected: {remoteEndPoint}");
-
-        return clientTask;
+        clientTask = handleConnection();
     }
 
     public bool message(Message pMessage) {
@@ -161,46 +155,107 @@ public class NetworkConnection : INetworkConnection {
     public void when(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
         if (pWhenMessageEvent == null) { return; }
 
-        bool hasOtherSubscribers = !_whenMessageEvents.TryAdd(pMessageName, new List<WhenMessageEvent> {pWhenMessageEvent} );
+        bool hasOtherSubscribers = !whenMessageEvents.TryAdd(pMessageName, new List<WhenMessageEvent> {pWhenMessageEvent} );
 
         if (hasOtherSubscribers) {
-            _whenMessageEvents[pMessageName].Add(pWhenMessageEvent);
+            whenMessageEvents[pMessageName].Add(pWhenMessageEvent);
         }
     }
 
     // functions
 
-    private async Task handleConnection(CancellationToken pToken) {
+    private async Task handleConnection() {
+        CancellationTokenSource eventCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
+
         try {
+            Task events = handleEvents(eventCts.Token);
 
-            using NetworkStream stream = tcpClient.GetStream();
+            while (!lifetimeCts.IsCancellationRequested) {
 
-            Task read = handleRead(stream, pToken);
-            Task write = handleWrite(stream, pToken);
-            Task events = handleEvents(pToken);
+                if (connected) {
+                    
+                    Debugger.print($"Client connected: {ipEndPoint}");
 
-            // Cancel when either finishes
-            await Task.WhenAny(read, write, events);
-            
-            cts.Cancel();
+                    CancellationTokenSource connectionCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
+                    using NetworkStream stream = tcpClient.GetStream();
 
-            await Task.WhenAll(read, write, events);
+                    Task read = handleRead(stream, connectionCts.Token);
+                    Task write = handleWrite(stream, connectionCts.Token);
+
+                    try {
+                        // Cancel when either finishes
+                        await Task.WhenAny(read, write);
+
+                        connectionCts.Cancel();
+                        
+                        await Task.WhenAll(read, write);
+                    }
+                    catch (OperationCanceledException) {
+                        // Expected
+                    }
+                    catch (IOException) {
+                        // Expected if disconnected forcefully (Like a crash from the other computer)
+                    }
+                    catch (SocketException) {
+                        // Can happen
+                    }
+                    finally {
+                        connectionCts.Dispose();
+                    }
+
+                }
+
+                lifetimeCts.Token.ThrowIfCancellationRequested();
+                
+                Debugger.print($"Reconnecting to {ipEndPoint}...");
+
+                // Release old tcp client
+                tcpClient?.Dispose();
+                tcpClient = null;
+                
+                TcpClient newClient;
+
+                if (role == NetworkConnectionRole.INBOUND) {
+                    // Careful ordering
+                    Task<TcpClient> waitTask = listenerForInbound.waitFor(ipEndPoint);
+                    listenerForInbound.start();
+                    newClient = await waitTask;
+                    await listenerForInbound.stop();
+                }
+                else {
+                    newClient = await tcpConnectToAsync(ipEndPoint, pLocalPort:localPort);
+                }
+
+                tcpClient = newClient;
+
+                if (connected) {
+                    Debugger.print($"Connection restored! ({ipEndPoint})", pErrorLevel:Debugger.ErrorLevel.GOOD);
+                }
+                else {
+                    Debugger.print($"Could not restore connection...", pErrorLevel:Debugger.ErrorLevel.FAIL);
+                }
+            }
+
+            eventCts.Cancel();
+
+            await events;
         }
         catch (OperationCanceledException) {
             // Expected
         }
+        catch (Exception e) {
+            // Since this method is not really await until shutdown exception sit there until its awaited
+            // Print an error now so it can always be found
+            Debugger.print(e);
+            throw e;
+        }
         finally {
-            Debugger.print($"Client disconnected ({remoteEndPoint})");
-
-            messagesToRead.Writer.TryComplete();
-            messagesToWrite.Writer.TryComplete();
-
-            tcpClient.Dispose();
-            cts.Dispose();
+            Debugger.print($"Client disconnected ({ipEndPoint})");
         }
     }
 
     private async Task handleRead(NetworkStream pStream, CancellationToken pToken) {
+        if (pStream == null) { return; }
         
         byte[] buffer = new byte[NetworkConstants.NETWORK_BUFFER_SIZE];
 
@@ -239,20 +294,33 @@ public class NetworkConnection : INetworkConnection {
     }
 
     private async Task handleWrite(NetworkStream pStream, CancellationToken pToken) {
+        if (pStream == null) { return; }
+
         // Write data until the client disconnects
-        await foreach (Message message in messagesToWrite.Reader.ReadAllAsync(pToken)) {
+        while (await messagesToWrite.Reader.WaitToReadAsync(pToken)) {
+            
+            if (!messagesToWrite.Reader.TryPeek(out Message message)) {
+                continue;
+            }
+
+            if (Debugger.failIf(message == null, ErrorCodes.ERROR_GENERIC)) {
+                continue;
+            }
+
             RawMessage raw = message.packageToRaw();
 
             byte[] bytes = raw.asBytes().ToArray();
 
             await pStream.WriteAsync(bytes, pToken);
+
+            messagesToWrite.Reader.TryRead(out _);
         }
     }
 
     private async Task handleEvents(CancellationToken pToken) {
         await foreach (Message message in messagesToRead.Reader.ReadAllAsync(pToken)) {
 
-            if (_whenMessageEvents.TryGetValue(message.commandName, out List<WhenMessageEvent> subscribers)) {
+            if (whenMessageEvents.TryGetValue(message.commandName, out List<WhenMessageEvent> subscribers)) {
 
                 foreach (WhenMessageEvent subscriber in subscribers) {
                     subscriber?.Invoke(new MessageContext(message, this));
@@ -261,27 +329,162 @@ public class NetworkConnection : INetworkConnection {
         }
     }
 
-    public async ValueTask DisposeAsync() {
-        if (Volatile.Read(ref disposed) == 1) { return; }
-        
-        Dispose();
-        
-        // Wait for remaining events
-        await (clientTask ?? Task.CompletedTask);
+    // helpers
+
+    private static TcpClient tcpConnectTo(
+        IPEndPoint endPoint,
+        int pLocalPort = 5000,
+        TimeSpan pTimeout = default
+    ) {
+        return tcpConnectTo(endPoint.Address, endPoint.Port, pLocalPort:pLocalPort, pTimeout:pTimeout);
     }
 
-    public void Dispose() {
-        if (Interlocked.Exchange(ref disposed, 1) != 0) { return; }
+    private static TcpClient tcpConnectTo(
+        IPAddress pIPAddress,
+        int pPort,
+        int pLocalPort = 5000,
+        TimeSpan pTimeout = default
+    ) {
+        IPEndPoint localEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
+        TcpClient tcpC = new TcpClient(localEndPoint);
 
-        // Shutdown
-        cts?.Cancel();
+        try {
+
+            if (pTimeout == default) { pTimeout = TimeSpan.FromSeconds(5); }
+
+            using CancellationTokenSource cts = new CancellationTokenSource(pTimeout);
+
+            if (pIPAddress == null) { return null; }
+
+            IAsyncResult result = tcpC.BeginConnect(pIPAddress, pPort, null, null);
+            bool success = result.AsyncWaitHandle.WaitOne((int)pTimeout.TotalMilliseconds, exitContext: true);
+
+            if (!success) {
+                tcpC.Close();
+                throw new OperationCanceledException();
+            }
+
+            tcpC.EndConnect(result);
+
+            return tcpC;
+        }
+        catch (SocketException e) {
+            Debugger.print($"Connection to {pIPAddress}:{pPort} failed: {e.Message}", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch (IOException e) {
+            Debugger.print($"Connection to {pIPAddress}:{pPort} failed: {e.Message}", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch (OperationCanceledException) {
+            Debugger.print($"Connection to {pIPAddress}:{pPort} timed out", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch {
+            tcpC.Dispose();
+            throw;
+        }
+    }
+
+    private static Task<TcpClient> tcpConnectToAsync(
+        IPEndPoint endPoint,
+        int pLocalPort = 5000,
+        TimeSpan pTimeout = default
+    ) {
+        return tcpConnectToAsync(endPoint.Address, endPoint.Port, pLocalPort:pLocalPort, pTimeout:pTimeout);
+    }
+
+    private static async Task<TcpClient> tcpConnectToAsync(
+        IPAddress pIPAddress,
+        int pPort,
+        int pLocalPort = 5000,
+        TimeSpan pTimeout = default
+    ) {
+        IPEndPoint localEndPoint = new IPEndPoint(IPAddress.Any, pLocalPort);
+        TcpClient tcpC = new TcpClient(localEndPoint);
+
+        try {
+            if (pTimeout == default) { pTimeout = TimeSpan.FromSeconds(5); }
+            
+            using CancellationTokenSource cts = new CancellationTokenSource(pTimeout);
+            
+            if (pIPAddress == null) { return null; }
+
+            await tcpC.ConnectAsync(pIPAddress, pPort, cts.Token);
+
+            return tcpC;
+        }
+        catch (SocketException e) {
+            Debugger.print($"Connection to {pIPAddress}:{pPort} failed: {e.Message}", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch (IOException e) {
+            Debugger.print($"Connection to {pIPAddress}:{pPort} failed: {e.Message}", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch (OperationCanceledException) {
+            Debugger.print($"Connection to {pIPAddress}:{pPort} timed out", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+            tcpC.Dispose();
+            return null;
+        }
+        catch {
+            tcpC.Dispose();
+            throw;
+        }
+    }
+    
+    // lifetime
+
+    public async ValueTask DisposeAsync() {
+        if (Interlocked.Exchange(ref disposed, 1) != 0) { return; }
 
         messagesToRead.Writer.TryComplete();
         messagesToWrite.Writer.TryComplete();
-
+        
+        // Shutdown
+        lifetimeCts.Cancel();
+        
+        // Wait for remaining events
+        await (clientTask ?? Task.CompletedTask);
+        
         // Interrupt pending network operations
         tcpClient?.Dispose();
-
+        await (listenerForInbound?.DisposeAsync() ?? ValueTask.CompletedTask);
+        
         GC.SuppressFinalize(this);
     }
+}
+
+public delegate void WhenMessageEvent(MessageContext context);
+
+public struct MessageContext {
+    // data
+    
+    public readonly Message message;
+    public readonly NetworkConnection thisConnection;
+
+
+    public MessageContext(
+        Message pMessage,
+        NetworkConnection pThisConnection
+    ) {
+        message = pMessage;
+        thisConnection = pThisConnection;
+    }
+}
+
+public enum NetworkConnectionRole {
+    OUTBOUND,
+    INBOUND
 }

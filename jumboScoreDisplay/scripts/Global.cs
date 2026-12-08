@@ -14,15 +14,10 @@ public partial class Global : Node {
 
     // godot functions
 
-    public override void _Ready() {
+    public override async void _Ready() {
         NetworkObjectManager.warmUp();
         
-        FMS = NetworkConnection.connectTo(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT, NetworkConstants.JCD_PORT);
-
-        if (FMS == null) {
-            Debugger.fatalError("Unable to connect to FMS", ErrorCodes.NETWORK_ERROR_GENERIC);
-            return;
-        }
+        FMS = await NetworkConnection.connectToAsync(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT, pLocalPort:NetworkConstants.JCD_PORT);
 
         FMS.start();
 
