@@ -1,0 +1,23 @@
+// These are your inculdes
+using System;
+using System.Runtime.InteropServices;
+
+namespace MissionToMarsCommon; // And this is the namespace
+
+// This is your networkable
+
+[StructLayout(LayoutKind.Sequential, Pack = 1)] // <-- Don't worry about this
+//            vvvvvvvvvvvvvvvvv Enter your networkable's name
+public struct <YourNetworkable> : INetworkable {
+    public static uint __networkableId { get; set; }
+
+    // public int score; <-- Your data goes here
+
+    // Constructors go here
+
+    // Functions go here
+
+    // v This function converts to this bytes. Don't worry about, it no need to change it v
+    public ReadOnlySpan<byte> asBytes() => MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref this, 1));
+    
+}

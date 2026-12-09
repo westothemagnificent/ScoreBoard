@@ -1,4 +1,4 @@
-Define in .env
+Define in these in the .env file (You might have to add it)
 
 ```
 FMS_IP = 

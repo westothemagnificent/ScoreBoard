@@ -1,7 +1,36 @@
 <Project Sdk="Godot.NET.Sdk/4.6.3">
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework>
-    <EnableDynamicLoading>true</EnableDynamicLoading>
-  </PropertyGroup>
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <EnableDynamicLoading>true</EnableDynamicLoading>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <EnablePreviewFeatures>true</EnablePreviewFeatures>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\MissionToMarsCommon\MissionToMarsCommon.csproj" AdditionalProperties="UseCustomInit=true" />
+    </ItemGroup>
+
+    <Target Name="CopyEnvToProjectRoot" BeforeTargets="Build">
+    <Copy SourceFiles="..\MissionToMarsCommon\.env"
+            DestinationFolder="$(MSBuildProjectDirectory)"
+            SkipUnchangedFiles="false" />
+    </Target>
+
+    <PropertyGroup>
+        <Configurations>Debug;ExportDebug;ExportRelease;</Configurations>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' or '$(Configuration)' == 'ExportDebug' ">
+        <VersionSuffix>preview-0001</VersionSuffix>
+        <DebugSymbols Condition=" '$(DebugSymbols)' == '' ">true</DebugSymbols>
+        <Optimize Condition=" '$(Optimize)' == '' ">false</Optimize>
+        <AddonConfig>Debug</AddonConfig>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'ExportRelease' ">
+        <Optimize Condition=" '$(Optimize)' == '' ">true</Optimize>
+        <AddonConfig>Release</AddonConfig>
+    </PropertyGroup>
+
 </Project>

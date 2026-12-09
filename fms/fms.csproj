@@ -9,10 +9,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\MissionToMarsCommon\MissionToMarsCommon.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
         <ProjectReference Include=".\FMSCommandInputProcess\FMSCommandInputProcess.csproj" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
@@ -29,6 +25,10 @@
 
         <Copy SourceFiles="@(CommandInputFiles)" DestinationFiles="@(CommandInputFiles->'$(OutDir)FMSCommandInputProcess\%(RecursiveDir)%(Filename)%(Extension)')" />
     </Target>
+
+    <ItemGroup>
+      <ProjectReference Include="..\MissionToMarsCommon\MissionToMarsCommon.csproj" />
+    </ItemGroup>
 
     <Target Name="CopyEnvToProjectRoot" BeforeTargets="Build">
     <Copy SourceFiles="..\MissionToMarsCommon\.env" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="false" />

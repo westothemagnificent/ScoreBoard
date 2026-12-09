@@ -34,7 +34,8 @@ public class FMS {
     }
 
 
-    private static async Task connectToDevices() {
+    private static async Task connectToDevices()
+    {
         Debugger.print("Waiting for devices to connect...");
 
         // Clear stale connections
@@ -46,27 +47,15 @@ public class FMS {
         TB1 = null;
         TB2 = null;
 
-        Task<NetworkConnection> JSDTask =
-            NetworkConnection.listenForAsync(NetworkConstants.JSD_IP, NetworkConstants.JCD_PORT, pLocalPort:NetworkConstants.FMS_PORT);
-        
-        // TODO: FIXME: Uncomment when tablet networking is ready
-        // Task<NetworkConnection> TB1Task =
-        //     NetworkConnection.listenForAsync(NetworkConstants.TB1_IP, NetworkConstants.TB1_PORT, pLocalPort:NetworkConstants.FMS_PORT);
-        
-        // Task<NetworkConnection> TB2Task =
-        //     NetworkConnection.listenForAsync(NetworkConstants.TB2_IP, NetworkConstants.TB2_PORT, pLocalPort:NetworkConstants.FMS_PORT);
-        
-        JSD = await JSDTask;
-        // TODO: FIXME: Uncomment when tablet networking is ready
-        // TB1 = await TB1Task;
-        // TB2 = await TB2Task;
+        JSD = await NetworkConnection.listenForAsync(NetworkConstants.JSD_IP, NetworkConstants.JCD_PORT, pLocalPort: NetworkConstants.FMS_PORT);
+        TB1 = await NetworkConnection.listenForAsync(NetworkConstants.TB1_IP, NetworkConstants.TB1_PORT, pLocalPort: NetworkConstants.FMS_PORT);
+        TB2 = await NetworkConnection.listenForAsync(NetworkConstants.TB2_IP, NetworkConstants.TB2_PORT, pLocalPort: NetworkConstants.FMS_PORT);
     }
 
     private static async Task startDevices() {
         JSD.start();
-        // TODO: FIXME: Uncomment when tablet networking is ready
-        // TB1.start();
-        // TB2.start();
+        TB1.start();
+        TB2.start();
     }
 
     private static NamedPipeServerStream startCommandInputProcess() {

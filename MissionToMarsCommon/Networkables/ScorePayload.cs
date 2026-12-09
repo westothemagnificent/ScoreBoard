@@ -9,6 +9,10 @@ public struct ScorePayload : INetworkable {
 
     public int score;
 
+    public ScorePayload(int pScore) {
+        score = pScore;
+    }
+
     // functions
 
     public ReadOnlySpan<byte> asBytes() => MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref this, 1));

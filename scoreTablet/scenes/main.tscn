@@ -2,6 +2,8 @@
 
 [ext_resource type="Theme" uid="uid://dmkaqg1wma0i3" path="res://assets/general_theme.tres" id="1_o5qli"]
 [ext_resource type="Script" uid="uid://csdwkpp8o6x8n" path="res://scripts/ScoreButton.cs" id="2_0wfyh"]
+[ext_resource type="Script" uid="uid://g5oe3t4d3757" path="res://scripts/Main.cs" id="2_jyhfs"]
+[ext_resource type="ButtonGroup" uid="uid://dew6442l1p6nq" path="res://assets/scoreButtonGroup.tres" id="3_tbgi4"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o5qli"]
 content_margin_left = 0.0
@@ -23,6 +25,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("1_o5qli")
+script = ExtResource("2_jyhfs")
+scoreButtonGroup = ExtResource("3_tbgi4")
 metadata/_edit_lock_ = true
 
 [node name="margin" type="MarginContainer" parent="." unique_id=1727742783]
@@ -58,11 +62,13 @@ theme_override_constants/margin_bottom = 8
 layout_mode = 2
 
 [node name="score" type="Label" parent="margin/vbox/banner/margin/matchInfo" unique_id=288573566]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Score: 0"
 
 [node name="time" type="Label" parent="margin/vbox/banner/margin/matchInfo" unique_id=1457025759]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Time: 00:00"
@@ -81,6 +87,7 @@ theme_override_constants/separation = 16
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"ColorfulGreenButton"
+button_group = ExtResource("3_tbgi4")
 text = "+5"
 script = ExtResource("2_0wfyh")
 scoreModifier = 5
@@ -89,6 +96,7 @@ scoreModifier = 5
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"ColorfulGreenButton"
+button_group = ExtResource("3_tbgi4")
 text = "+10"
 script = ExtResource("2_0wfyh")
 scoreModifier = 10
@@ -97,6 +105,7 @@ scoreModifier = 10
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"ColorfulGreenButton"
+button_group = ExtResource("3_tbgi4")
 text = "+20"
 script = ExtResource("2_0wfyh")
 scoreModifier = 20
@@ -110,6 +119,7 @@ theme_override_constants/separation = 16
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"ColorfulRedButton"
+button_group = ExtResource("3_tbgi4")
 text = "-5"
 script = ExtResource("2_0wfyh")
 scoreModifier = -5
@@ -118,6 +128,7 @@ scoreModifier = -5
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"ColorfulRedButton"
+button_group = ExtResource("3_tbgi4")
 text = "-10"
 script = ExtResource("2_0wfyh")
 scoreModifier = -10
@@ -126,6 +137,7 @@ scoreModifier = -10
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"ColorfulRedButton"
+button_group = ExtResource("3_tbgi4")
 text = "-20"
 script = ExtResource("2_0wfyh")
 scoreModifier = -20
