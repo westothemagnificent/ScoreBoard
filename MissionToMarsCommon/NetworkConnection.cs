@@ -40,87 +40,45 @@ public class NetworkConnection : IAsyncDisposable {
 
     // factories
 
-    // TODO: implement listenFor synchronously
-
-    public async static Task<NetworkConnection> listenForAsync(
+    public static NetworkConnection listenFor(
         IPAddress pIPAddress,
         int pPort,
-        int pLocalPort,
-        IPAddress pLocalAddress = default
+        int pLocalPort
     ) {
-        if (pLocalAddress == default) { pLocalAddress = IPAddress.Any; }
+        return setupConnection(pIPAddress, pPort, pLocalPort, NetworkConnectionRole.INBOUND);
+    }
 
-        NetworkListener listener = NetworkListener.openPort(pLocalPort, pLocalAddress);
-
-        // Careful ordering
-        Task<TcpClient> waitTask = listener.waitFor(pIPAddress, pPort);
-        listener.start();
-        TcpClient tcpC = await waitTask;
-        await listener.stop();
-
-        NetworkConnection connection =
-            setupConnection(tcpC, listener, pIPAddress, pPort, pLocalPort, NetworkConnectionRole.INBOUND);
-
-        return connection;
+    public static NetworkConnection listenFor(
+        IPEndPoint pIpEndPoint,
+        int pLocalPort
+    ) {
+        return listenFor(pIpEndPoint.Address, pIpEndPoint.Port, pLocalPort);
     }
 
     public static NetworkConnection connectTo(
         IPAddress pIPAddress,
         int pPort,
-        int pLocalPort = 5000,
-        TimeSpan pTimeout = default
+        int pLocalPort = 5000
     ) {
-        TcpClient tcpClient = tcpConnectTo(pIPAddress, pPort, pLocalPort:pLocalPort, pTimeout:pTimeout);
-
-        NetworkConnection connection =
-            setupConnection(tcpClient, null, pIPAddress, pPort, pLocalPort, NetworkConnectionRole.OUTBOUND);
-
-        return connection;
+        return setupConnection(pIPAddress, pPort, pLocalPort, NetworkConnectionRole.OUTBOUND);
     }
 
     public static NetworkConnection connectTo(
         IPEndPoint endPoint,
-        int pLocalPort = 5000,
-        TimeSpan pTimeout = default
+        int pLocalPort = 5000
     ) {
-        return connectTo(endPoint.Address, endPoint.Port, pLocalPort:pLocalPort, pTimeout:pTimeout);
-    }
-
-    public static async Task<NetworkConnection> connectToAsync(
-        IPAddress pIPAddress,
-        int pPort,
-        int pLocalPort = 5000,
-        TimeSpan pTimeout = default
-    ) {
-        TcpClient tcpClient = await tcpConnectToAsync(pIPAddress, pPort, pLocalPort:pLocalPort, pTimeout:pTimeout);
-
-        NetworkConnection connection =
-            setupConnection(tcpClient, null, pIPAddress, pPort, pLocalPort, NetworkConnectionRole.OUTBOUND);
-
-        return connection;
-    }
-
-    public static Task<NetworkConnection> connectToAsync(
-        IPEndPoint endPoint,
-        int pLocalPort = 5000,
-        TimeSpan pTimeout = default
-    ) {
-        return connectToAsync(endPoint.Address, endPoint.Port, pLocalPort:pLocalPort, pTimeout:pTimeout);
+        return connectTo(endPoint.Address, endPoint.Port, pLocalPort:pLocalPort);
     }
 
     private static NetworkConnection setupConnection(
-        TcpClient pTcpC,
-        NetworkListener pListener,
         IPEndPoint pIpEndPoint,
         int pLocalPort,
         NetworkConnectionRole pRole
     ) {
-        return setupConnection(pTcpC, pListener, pIpEndPoint.Address, pIpEndPoint.Port, pLocalPort, pRole);
+        return setupConnection(pIpEndPoint.Address, pIpEndPoint.Port, pLocalPort, pRole);
     }
 
     private static NetworkConnection setupConnection(
-        TcpClient pTcpC,
-        NetworkListener pListener,
         IPAddress pIp,
         int pPort,
         int pLocalPort,
@@ -128,7 +86,6 @@ public class NetworkConnection : IAsyncDisposable {
     ) {
         NetworkConnection connection = new NetworkConnection();
         
-        connection.tcpClient = pTcpC;
         connection.ipEndPoint = new IPEndPoint(pIp, pPort);
         connection.localPort = pLocalPort;
 
@@ -137,7 +94,7 @@ public class NetworkConnection : IAsyncDisposable {
         }
         else {
             connection.role = NetworkConnectionRole.INBOUND;
-            connection.listenerForInbound = pListener;
+            connection.listenerForInbound = NetworkListener.openPort(pLocalPort);
         }
         
         return connection;
@@ -268,6 +225,9 @@ public class NetworkConnection : IAsyncDisposable {
 
                 if (myHandShake != otherHandShake) {
 
+                    Debugger.print(myHandShake.registrySig);
+                    Debugger.print(otherHandShake.registrySig);
+
                     if (role == NetworkConnectionRole.OUTBOUND) {
                         Debugger.print($"Unable to connect fully to ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
                         Debugger.print("Hint: The Network Registry is likely being out of sync. Rebuild with the updated code.", pErrorLevel:Debugger.ErrorLevel.FAIL);
@@ -324,15 +284,15 @@ public class NetworkConnection : IAsyncDisposable {
             // Reconnection handling
 
             pLifetimeToken.ThrowIfCancellationRequested();
-
-            connectionLostEvent?.Invoke();
             
-            Debugger.print($"Reconnecting to {ipEndPoint}...");
-
             // Release old tcp client
             tcpClient?.Dispose();
             tcpClient = null;
+
+            connectionLostEvent?.Invoke();
             
+            if (!firstConnectionFlag) { Debugger.print($"Reconnecting to {ipEndPoint}..."); }
+
             TcpClient newClient;
 
             if (role == NetworkConnectionRole.INBOUND) {
@@ -348,18 +308,20 @@ public class NetworkConnection : IAsyncDisposable {
 
             tcpClient = newClient;
 
-            if (connected) {
-                connectionRestoredEvent?.Invoke();
+            if (firstConnectionFlag) {
+                if (connected) {
+                    connectionRestoredEvent?.Invoke();
 
-                Debugger.print($"Connection restored! ({ipEndPoint})", pErrorLevel:Debugger.ErrorLevel.GOOD);
-            }
-            else {
-                connectionRestoreFailedEvent?.Invoke();
+                    Debugger.print($"Connection restored! ({ipEndPoint})", pErrorLevel:Debugger.ErrorLevel.GOOD);
+                }
+                else {
+                    connectionRestoreFailedEvent?.Invoke();
 
-                Debugger.print($"Could not restore connection to ({ipEndPoint})...", pErrorLevel:Debugger.ErrorLevel.FAIL);
-                
-                // Retry again in 2 seconds
-                await Task.Delay(2000, pLifetimeToken);
+                    Debugger.print($"Could not restore connection to ({ipEndPoint})...", pErrorLevel:Debugger.ErrorLevel.FAIL);
+                    
+                    // Retry again in 2 seconds
+                    await Task.Delay(2000, pLifetimeToken);
+                }
             }
         }
         

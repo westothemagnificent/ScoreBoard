@@ -31,7 +31,7 @@
     </ItemGroup>
 
     <Target Name="CopyEnvToProjectRoot" BeforeTargets="Build">
-    <Copy SourceFiles="..\MissionToMarsCommon\.env" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="false" />
+    <Copy SourceFiles="..\MissionToMarsCommon\app.env" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="false" />
     </Target>
 
 

@@ -18,7 +18,7 @@ public partial class Global : Node {
         NetworkObjectManager.warmUp();
         
         // We block so that there is a valid NetworkConnection always available
-        FMS = NetworkConnection.connectTo(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT, pLocalPort:NetworkConstants.JCD_PORT);
+        FMS = NetworkConnection.connectTo(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT_JSD, pLocalPort:NetworkConstants.JSD_PORT);
 
         FMS.whenConnected(
             (bool pFirstConnection) => {

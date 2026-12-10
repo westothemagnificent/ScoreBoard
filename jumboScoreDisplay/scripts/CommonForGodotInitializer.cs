@@ -11,7 +11,14 @@ internal static class CommonForGodotInitializer {
         Debugger.outputLineFunction = GD.Print;
         Debugger.errorOutputLineFunction = GD.PushError;
         Debugger.quitFunction = (ushort errorCode) => (Engine.GetMainLoop() as SceneTree)?.Quit(errorCode);
-        
-        DotNetEnv.Env.TraversePath().Load();
+
+        string envPath = Path.Combine(AppContext.BaseDirectory, "app.env");
+
+        if (File.Exists(envPath)) {
+            DotNetEnv.Env.Load(envPath);
+        }
+        else {
+            Console.Error.WriteLine($"[ModuleInitializer] app.env not found at: {envPath}");
+        }
     }
 }

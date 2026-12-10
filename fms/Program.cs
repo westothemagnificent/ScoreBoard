@@ -21,11 +21,19 @@ public class FMS {
 
         //await connectToDevices();
 
-        await connectToDevices();
+        connectToDevices();
 
         
         JSD.when("HelloFMS", (MessageContext pMessageContext) => {
             Debugger.print("Hello, JSD");
+        });
+
+        TB1.when("HelloFMS", (MessageContext pMessageContext) => {
+            Debugger.print("Hello, TB1");
+        });
+
+        TB2.when("HelloFMS", (MessageContext pMessageContext) => {
+            Debugger.print("Hello, TB2");
         });
 
         startDevices();
@@ -34,8 +42,7 @@ public class FMS {
     }
 
 
-    private static async Task connectToDevices()
-    {
+    private static async void connectToDevices() {
         Debugger.print("Waiting for devices to connect...");
 
         // Clear stale connections
@@ -47,15 +54,15 @@ public class FMS {
         TB1 = null;
         TB2 = null;
 
-        JSD = await NetworkConnection.listenForAsync(NetworkConstants.JSD_IP, NetworkConstants.JCD_PORT, pLocalPort: NetworkConstants.FMS_PORT);
-        TB1 = await NetworkConnection.listenForAsync(NetworkConstants.TB1_IP, NetworkConstants.TB1_PORT, pLocalPort: NetworkConstants.FMS_PORT);
-        TB2 = await NetworkConnection.listenForAsync(NetworkConstants.TB2_IP, NetworkConstants.TB2_PORT, pLocalPort: NetworkConstants.FMS_PORT);
+        JSD = NetworkConnection.listenFor(NetworkConstants.JSD_IP, NetworkConstants.JSD_PORT, pLocalPort: NetworkConstants.FMS_PORT_JSD);
+        TB1 = NetworkConnection.listenFor(NetworkConstants.TB1_IP, NetworkConstants.TB1_PORT, pLocalPort: NetworkConstants.FMS_PORT_TB1);
+        TB2 = NetworkConnection.listenFor(NetworkConstants.TB2_IP, NetworkConstants.TB2_PORT, pLocalPort: NetworkConstants.FMS_PORT_TB2);
     }
 
-    private static async Task startDevices() {
-        JSD.start();
-        TB1.start();
-        TB2.start();
+    private static void startDevices() {
+        JSD?.start();
+        TB1?.start();
+        TB2?.start();
     }
 
     private static NamedPipeServerStream startCommandInputProcess() {

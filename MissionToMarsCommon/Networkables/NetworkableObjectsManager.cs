@@ -151,14 +151,13 @@ public static class NetworkObjectManager {
             Type type = entry.Value;
 
             builder.Append(id);
-            builder.Append('|');
             builder.Append(type.FullName);
-            builder.Append('|');
             builder.Append(Marshal.SizeOf(type));
-            builder.AppendLine();
         }
 
-        Int256 hash = new Int256(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())), isBigEndian:true);
+        byte[] hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));
+
+        Int256 hash = new Int256(hashBytes, isBigEndian:true);
 
         return hash;
     }

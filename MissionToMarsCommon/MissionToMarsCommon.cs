@@ -10,13 +10,17 @@ public static class NetworkConstants {
 
     public static readonly IPAddress FMS_IP =
         IPAddress.TryParse(Environment.GetEnvironmentVariable("FMS_IP"), out IPAddress v) ? v : null;
-    public static readonly int FMS_PORT =
-        int.TryParse(Environment.GetEnvironmentVariable("FMS_PORT"), out int v) ? v : -1;
+    public static readonly int FMS_PORT_JSD =
+        int.TryParse(Environment.GetEnvironmentVariable("FMS_PORT_JSD"), out int v) ? v : -1;
+    public static readonly int FMS_PORT_TB1 =
+        int.TryParse(Environment.GetEnvironmentVariable("FMS_PORT_TB1"), out int v) ? v : -1;
+    public static readonly int FMS_PORT_TB2 =
+        int.TryParse(Environment.GetEnvironmentVariable("FMS_PORT_TB2"), out int v) ? v : -1;
     
     public static readonly IPAddress JSD_IP =
-        IPAddress.TryParse(Environment.GetEnvironmentVariable("JCD_IP"), out IPAddress v) ? v : null;
-    public static readonly int JCD_PORT =
-        int.TryParse(Environment.GetEnvironmentVariable("JCD_PORT"), out int v) ? v : -1;
+        IPAddress.TryParse(Environment.GetEnvironmentVariable("JSD_IP"), out IPAddress v) ? v : null;
+    public static readonly int JSD_PORT =
+        int.TryParse(Environment.GetEnvironmentVariable("JSD_PORT"), out int v) ? v : -1;
     
     public static readonly IPAddress TB1_IP =
         IPAddress.TryParse(Environment.GetEnvironmentVariable("TB1_IP"), out IPAddress v) ? v : null;
