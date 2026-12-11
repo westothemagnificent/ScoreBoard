@@ -12,11 +12,13 @@
     </ItemGroup>
 
     <Target Name="CopyEnvToProjectRoot" BeforeTargets="Build">
-    <Copy SourceFiles="..\MissionToMarsCommon\app.env"
-            DestinationFolder="$(MSBuildProjectDirectory)"
-            SkipUnchangedFiles="false" />
+        <Copy SourceFiles="..\MissionToMarsCommon\app.env" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="false" />
     </Target>
 
+    <Target Name="CopyEnvToProjectRoot2" BeforeTargets="Build">
+        <Copy SourceFiles="..\MissionToMarsCommon\debug.env" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="false" />
+    </Target>
+    
     <PropertyGroup>
         <Configurations>Debug;ExportDebug;ExportRelease;</Configurations>
     </PropertyGroup>

@@ -23,8 +23,6 @@ public partial class Global : Node {
             return;
         }
 
-#if TOOLS
-
         bool givenTBArg = false;
         foreach (string arg in args) {
             if (arg == "--TB1") {
@@ -45,20 +43,6 @@ public partial class Global : Node {
             Debugger.fatalIfNow("Argument --TB1 or --TB2 was not given", ErrorCodes.ERROR_GENERIC);
             return;
         }
-
-#else
-
-        const string path = "user://isTB1.txt";
-
-        if (!FileAccess.FileExists(path)) {
-            FileAccess.Open(path, FileAccess.ModeFlags.Write).Dispose();
-        }
-
-        using FileAccess file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-
-        isTB1 = file.GetAsText() == "1";
-
-#endif
 
         Debugger.print($"Starting as: {(isTB1 ? "TB1" : "TB2")}");
 

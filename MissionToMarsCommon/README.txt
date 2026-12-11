@@ -2,10 +2,12 @@ Define in these in the .env file (You might have to add it)
 
 ```
 FMS_IP = 
-FMS_PORT = 
+FMS_PORT_JSD = 
+FMS_PORT_TB1 =
+FMS_PORT_TB2 = 
 
-JCD_IP = 
-JCD_PORT = 
+JSD_IP = 
+JSD_PORT = 
 
 TB1_IP = 
 TB1_PORT = 
