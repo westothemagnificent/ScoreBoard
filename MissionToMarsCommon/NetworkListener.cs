@@ -54,7 +54,7 @@ internal class NetworkListener : IAsyncDisposable {
     }
 
     public async Task stop() {
-        if (Interlocked.Exchange(ref started, 0) != 1) { return; }
+        if (Volatile.Read(ref started) != 1) { return; }
         
         listenCts.Cancel();
         
@@ -63,6 +63,8 @@ internal class NetworkListener : IAsyncDisposable {
         // Restart listener
         tcpListener.Dispose();
         tcpListener = new TcpListener(localAddress, port);
+
+        Interlocked.Exchange(ref started, 0);
     }
 
     // events

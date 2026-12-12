@@ -106,6 +106,13 @@ public static partial class Debugger {
         quitFunction(pErrorCode);
     }
 
+    // Exits cleanly with code 0
+    public static void exit() {
+        // Quit
+
+        quitFunction(0);
+    }
+
     // Assertions
     public static bool fatalIf(
 		bool pCondition,

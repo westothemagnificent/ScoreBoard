@@ -5,15 +5,11 @@ namespace FMS;
 public class FMSCommandInputProcess {
 
     public static async Task Main() {
-
-        Console.CancelKeyPress += (sender, args) => {
-            args.Cancel = true;
-        };
-
         using NamedPipeClientStream pipe = new(
             ".",
             "FMSCommands",
-            PipeDirection.Out
+            PipeDirection.InOut,
+            PipeOptions.Asynchronous
         );
 
         await pipe.ConnectAsync();
@@ -22,16 +18,32 @@ public class FMSCommandInputProcess {
             AutoFlush = true
         };
 
-        while (true) {
+        // Because the server never sends data, this task blocks until the server disconnects
+        Task disconnectTask = pipe.ReadAsync(new byte[1], 0, 1);
+        
+        try {
+            while (true) {
 
-            Console.Write("> ");
+                Console.Write("> ");
 
-            string command = Console.ReadLine();
+                Task<string> inputTask = Task.Run(Console.ReadLine);
 
-            if (command == null) break;
+                Task completedTask = await Task.WhenAny(inputTask, disconnectTask);
 
-            await writer.WriteLineAsync(command);
+                if (completedTask == disconnectTask) {
+                    Console.WriteLine("\nPipe disconnected.");
+                    break;
+                }
+
+                string command = await inputTask;
+                
+                if (command == null) break;
+
+                await writer.WriteLineAsync(command);
+            }
         }
-
+        catch (IOException) {
+            return;
+        }
     }
 }

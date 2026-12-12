@@ -7,7 +7,7 @@ public static class TaskExtensions {
     public static Task IfFaultedThrowToTop(this Task task) {
         return task.ContinueWith(t => {
             // Flatten removes outer AggregateException wrappers
-            Exception exception = t.Exception?.Flatten().InnerException ?? t.Exception;
+            Exception exception = t.Exception?.Flatten() ?? t.Exception;
 
             Debugger.fatalError(exception, ErrorCodes.ERROR_GENERIC);
         },

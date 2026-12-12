@@ -281,6 +281,8 @@ public class NetworkConnection : IAsyncDisposable {
                 }
             }
             
+            if (!firstConnectionFlag) {  connectionLostEvent?.Invoke(); }
+            
             // Reconnection handling
 
             pLifetimeToken.ThrowIfCancellationRequested();
@@ -288,8 +290,6 @@ public class NetworkConnection : IAsyncDisposable {
             // Release old tcp client
             tcpClient?.Dispose();
             tcpClient = null;
-
-            connectionLostEvent?.Invoke();
             
             if (!firstConnectionFlag) { Debugger.print($"Reconnecting to {ipEndPoint}..."); }
 

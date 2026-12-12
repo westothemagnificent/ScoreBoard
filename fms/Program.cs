@@ -2,24 +2,31 @@
 using System.Net.Sockets;
 using System.IO.Pipes;
 using MissionToMarsCommon;
+using System.Threading.Tasks;
 
 namespace FMS;
 
-public class FMS {
+public class FMSMain {
 
     public static NetworkConnection JSD {get; private set;}
     public static NetworkConnection TB1 {get; private set;}
     public static NetworkConnection TB2 {get; private set;}
 
-    // private static readonly TaskCompletionSource<bool> allDevicesConnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public static CancellationTokenSource matchCts = new CancellationTokenSource();
+    public static bool matchActive => !matchCts.IsCancellationRequested && allDevicesConnected;
+    public static bool allDevicesConnected => JSD.connected && TB1.connected && TB2.connected;
+
+    public static Task matchTask;
+
+    // entry point
 
     public static async Task Main() {
         NetworkObjectManager.warmUp();
         
-        // NamedPipeServerStream pipe = startCommandInputProcess();
-        // _ = handleCommands(pipe);
+        CommandInputHandler.start();
 
-        //await connectToDevices();
+        // Stop match since it defaults to on
+        matchCts.Cancel();
 
         connectToDevices();
 
@@ -36,11 +43,51 @@ public class FMS {
             Debugger.print("Hello, TB2");
         });
 
+        JSD.whenConnectionLost(
+            () => handleConnectionLost(JSD)
+        );
+
+        TB1.whenConnectionLost(
+            () => handleConnectionLost(TB1)
+        );
+
+        TB2.whenConnectionLost(
+            () => handleConnectionLost(TB2)
+        );
+
         startDevices();
+
+        //startMatch();
         
         await Task.Delay(Timeout.Infinite);
+
+        await CommandInputHandler.stop();
     }
 
+    // api
+
+    public static void startMatch() {
+        if (!allDevicesConnected) {
+            Debugger.print("Wait for all devices to connect before starting match", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
+
+        Debugger.print("Starting match...");
+
+        // Reset cts
+        matchCts.Cancel();
+        matchCts.Dispose();
+        matchCts = new CancellationTokenSource();
+
+        matchTask = handleMatch(matchCts.Token).IfFaultedThrowToTop();
+    }
+
+    public static void stopMatch() {
+        Debugger.print("Stopping match...");
+        matchCts.Cancel();
+    }
+
+    // functions
 
     private static async void connectToDevices() {
         Debugger.print("Waiting for devices to connect...");
@@ -65,70 +112,19 @@ public class FMS {
         TB2?.start();
     }
 
-    private static NamedPipeServerStream startCommandInputProcess() {
-        Debugger.print("Starting command input process (FMSCommandInputProcess)...");
-
-        string executablePath = Path.Combine(
-            AppContext.BaseDirectory,
-            "FMSCommandInputProcess",
-            "FMSCommandInputProcess.exe"
-        );
-
-        System.Diagnostics.Process process = new System.Diagnostics.Process() {
-            StartInfo = new System.Diagnostics.ProcessStartInfo {
-                FileName = executablePath,
-                UseShellExecute = true,
-                CreateNoWindow = false,
-                WindowStyle = System.Diagnostics.ProcessWindowStyle.Normal
-            }
-        };
-
-        if (Debugger.fatalIf(process == null, ErrorCodes.ERROR_GENERIC, pMessage:"Unable to start FMSCommandInputProcess")) {
-            return null;
-        }
-
-        bool started = false;
-
-        try {
-            started = process.Start();
-        }
-        catch (Exception e) {
-            Debugger.fatalError($"Unable to start FMSCommandInputProcess {e.Message}", ErrorCodes.ERROR_GENERIC);
-        }
-
-        if (Debugger.fatalIf(!started, ErrorCodes.ERROR_GENERIC, pMessage:"Unable to start FMSCommandInputProcess")) {
-            return null;
-        }
-
-        using NamedPipeServerStream pipe = new(
-            "FMSCommands",
-            PipeDirection.In
-        );
-
-        Debugger.print("Command input system waiting for FMSCommandInputProcess...");
-
-        pipe.WaitForConnection();
-
-        Debugger.print("Command input system ready", pErrorLevel:Debugger.ErrorLevel.GOOD);
-
-        return pipe;
+    private static void handleConnectionLost(NetworkConnection pDeviceLost) {
+        Debugger.print($"An device connection was lost ({pDeviceLost.ipEndPoint})");
+        stopMatch();
     }
 
-    private static async Task handleCommands(NamedPipeServerStream pipe) {
+    private static async Task handleMatch(CancellationToken pToken) {
+        Debugger.print("Match started");
 
-        if (Debugger.fatalIf(pipe == null, ErrorCodes.ERROR_GENERIC)) {
-            return;
+        while (matchActive) {
+            Debugger.print("Doing match stuff");
+            await Task.Delay(500, pToken);
         }
 
-        using StreamReader reader = new StreamReader(pipe);
-
-        while (true) {
-
-            string command = await reader.ReadLineAsync();
-
-            if (command == null) break;
-
-            Debugger.print($"Executing command: {command}");
-        }
+        Debugger.print("Match stopped");
     }
 }

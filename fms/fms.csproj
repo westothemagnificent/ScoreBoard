@@ -27,7 +27,8 @@
     </Target>
 
     <ItemGroup>
-      <ProjectReference Include="..\MissionToMarsCommon\MissionToMarsCommon.csproj" />
+        <ProjectReference Include="..\MissionToMarsCommon\MissionToMarsCommon.csproj" />
+        <PackageReference Include="CommandLineParser" Version="2.9.1" />
     </ItemGroup>
 
     <Target Name="CopyEnvToProjectRoot" BeforeTargets="Build">
