@@ -16,7 +16,15 @@ public partial class Global : Node {
 
     public override void _Ready() {
         NetworkObjectManager.warmUp();
-        
+
+#if DEBUG
+        Window window = GetWindow();
+
+        window.Position = new Vector2I(0,25);
+        window.Size = new Vector2I(1920, 648);
+
+#endif
+
         // We block so that there is a valid NetworkConnection always available
         FMS = NetworkConnection.connectTo(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT_JSD, pLocalPort:NetworkConstants.JSD_PORT);
 

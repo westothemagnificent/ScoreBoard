@@ -1,0 +1,180 @@
+[gd_scene format=3 uid="uid://ddpqhln1mh0eq"]
+
+[ext_resource type="ButtonGroup" uid="uid://dew6442l1p6nq" path="res://assets/scoreButtonGroup.tres" id="1_5itxm"]
+[ext_resource type="Script" uid="uid://g5oe3t4d3757" path="res://scripts/ScoringUI.cs" id="1_70mxb"]
+[ext_resource type="Script" uid="uid://csdwkpp8o6x8n" path="res://scripts/ScoreButton.cs" id="1_wduya"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5itxm"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.19, 0.19, 0.19, 0.6)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 5
+
+[node name="scoringUI" type="VBoxContainer" unique_id=1744981295]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+script = ExtResource("1_70mxb")
+scoreButtonGroup = ExtResource("1_5itxm")
+
+[node name="banner" type="PanelContainer" parent="." unique_id=1995042042]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_5itxm")
+
+[node name="margin" type="MarginContainer" parent="banner" unique_id=1853954166]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="matchInfo" type="HBoxContainer" parent="banner/margin" unique_id=1316127684]
+layout_mode = 2
+
+[node name="score" type="Label" parent="banner/margin/matchInfo" unique_id=203910193]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Score: 0"
+
+[node name="sep" type="Control" parent="banner/margin/matchInfo" unique_id=593693418]
+custom_minimum_size = Vector2(10, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="time" type="Label" parent="banner/margin/matchInfo" unique_id=522966492]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Time: 00:00"
+
+[node name="sep2" type="Control" parent="banner/margin/matchInfo" unique_id=1186995203]
+custom_minimum_size = Vector2(30, 0)
+layout_mode = 2
+
+[node name="info" type="VBoxContainer" parent="banner/margin/matchInfo" unique_id=1913729441]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+
+[node name="tabletId" type="Label" parent="banner/margin/matchInfo/info" unique_id=1062248974]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "TB1"
+horizontal_alignment = 2
+
+[node name="teamPlaying" type="Label" parent="banner/margin/matchInfo/info" unique_id=804353528]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_font_sizes/font_size = 16
+text = "MERCURY"
+horizontal_alignment = 2
+
+[node name="hbox" type="HBoxContainer" parent="." unique_id=1916900863]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="plusBox" type="VBoxContainer" parent="hbox" unique_id=346128419]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="plusFive" type="Button" parent="hbox/plusBox" unique_id=2131498653]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"ColorfulGreenButton"
+button_group = ExtResource("1_5itxm")
+text = "+5"
+script = ExtResource("1_wduya")
+scoreModifier = 5
+
+[node name="plusTen" type="Button" parent="hbox/plusBox" unique_id=285320151]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"ColorfulGreenButton"
+button_group = ExtResource("1_5itxm")
+text = "+10"
+script = ExtResource("1_wduya")
+scoreModifier = 10
+
+[node name="plusTwenty" type="Button" parent="hbox/plusBox" unique_id=1773069342]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"ColorfulGreenButton"
+button_group = ExtResource("1_5itxm")
+text = "+20"
+script = ExtResource("1_wduya")
+scoreModifier = 20
+
+[node name="minusBox" type="VBoxContainer" parent="hbox" unique_id=912485077]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="minusFive" type="Button" parent="hbox/minusBox" unique_id=289724265]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"ColorfulRedButton"
+button_group = ExtResource("1_5itxm")
+text = "-5"
+script = ExtResource("1_wduya")
+scoreModifier = -5
+
+[node name="minusTen" type="Button" parent="hbox/minusBox" unique_id=973979493]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"ColorfulRedButton"
+button_group = ExtResource("1_5itxm")
+text = "-10"
+script = ExtResource("1_wduya")
+scoreModifier = -10
+
+[node name="minusTwenty" type="Button" parent="hbox/minusBox" unique_id=1369742644]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"ColorfulRedButton"
+button_group = ExtResource("1_5itxm")
+text = "-20"
+script = ExtResource("1_wduya")
+scoreModifier = -20
+
+[node name="toolBox" type="VBoxContainer" parent="hbox" unique_id=589530121]
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 2
+
+[node name="stopTimer" type="Button" parent="hbox/toolBox" unique_id=1429594699]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CommandButtonOther"
+text = "Stop Timer"
+
+[node name="deadBot" type="Button" parent="hbox/toolBox" unique_id=344693509]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CommandButton"
+text = "Dead Bot"
+
+[node name="return" type="Button" parent="hbox/toolBox" unique_id=553043813]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CommandButtonOther"
+text = "Return"
+
+[node name="send" type="Button" parent="hbox/toolBox" unique_id=471230400]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 10
+theme_type_variation = &"CommandButton"
+text = "Send"

@@ -42,7 +42,9 @@ public static class NetworkObjectManager {
         // Add networkable objects here
         // DO NOT REORDER REGISTER CALLS
         
-        register<ScorePayload>();
+        register<ScoreInfo>();
+        register<MatchInfo>();
+        register<TimeInfo>();
 
         //////////
 

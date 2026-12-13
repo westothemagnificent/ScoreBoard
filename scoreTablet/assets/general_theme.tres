@@ -18,6 +18,24 @@ bg_color = Color(0.95, 0, 0, 1)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fjf04"]
 bg_color = Color(1, 0.19999999, 0.19999999, 1)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rn3ve"]
+bg_color = Color(0.45, 0.45, 0.45, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_400tf"]
+bg_color = Color(0.75, 0.75, 0.75, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_r3boa"]
+bg_color = Color(0.95, 0.95, 0.95, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_obcfx"]
+bg_color = Color(0.25, 0.25, 0.25, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5om8u"]
+bg_color = Color(0.55, 0.55, 0.55, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_twa6n"]
+bg_color = Color(0.4, 0.4, 0.4, 1)
+
 [resource]
 ColorfulGreenButton/base_type = &"BaseButton"
 ColorfulGreenButton/styles/disabled = SubResource("StyleBoxFlat_0ogd8")
@@ -29,4 +47,19 @@ ColorfulRedButton/styles/disabled = SubResource("StyleBoxFlat_vk5eu")
 ColorfulRedButton/styles/hover = SubResource("StyleBoxFlat_t8bry")
 ColorfulRedButton/styles/normal = SubResource("StyleBoxFlat_t8bry")
 ColorfulRedButton/styles/pressed = SubResource("StyleBoxFlat_fjf04")
+CommandButton/base_type = &"BaseButton"
+CommandButton/colors/font_color = Color(0.1, 0.1, 0.1, 1)
+CommandButton/colors/font_disabled_color = Color(0.05, 0.05, 0.05, 1)
+CommandButton/colors/font_hover_color = Color(0.101960786, 0.101960786, 0.101960786, 1)
+CommandButton/colors/font_pressed_color = Color(0.101960786, 0.101960786, 0.101960786, 1)
+CommandButton/styles/disabled = SubResource("StyleBoxFlat_rn3ve")
+CommandButton/styles/hover = SubResource("StyleBoxFlat_400tf")
+CommandButton/styles/normal = SubResource("StyleBoxFlat_400tf")
+CommandButton/styles/pressed = SubResource("StyleBoxFlat_r3boa")
+CommandButtonOther/base_type = &"BaseButto"
+CommandButtonOther/colors/font_color = Color(1, 1, 1, 1)
+CommandButtonOther/styles/disabled = SubResource("StyleBoxFlat_obcfx")
+CommandButtonOther/styles/hover = SubResource("StyleBoxFlat_5om8u")
+CommandButtonOther/styles/normal = SubResource("StyleBoxFlat_5om8u")
+CommandButtonOther/styles/pressed = SubResource("StyleBoxFlat_twa6n")
 Control/font_sizes/font_size = 34

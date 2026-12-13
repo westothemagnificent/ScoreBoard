@@ -15,13 +15,13 @@ run/main_scene="uid://dnr6vd3r5r10o"
 config/features=PackedStringArray("4.6", "C#", "GL Compatibility")
 config/icon="res://icon.svg"
 
-[autoload]
-
-Global="*uid://d120xmes1p4x8"
-
 [dotnet]
 
 project/assembly_name="scoreTablet"
+
+[gui]
+
+theme/custom="uid://dmkaqg1wma0i3"
 
 [physics]
 

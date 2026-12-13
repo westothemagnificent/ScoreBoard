@@ -1,22 +1,42 @@
-﻿using System.Net;
-using System.Net.Sockets;
-using System.IO.Pipes;
-using MissionToMarsCommon;
-using System.Threading.Tasks;
+﻿using MissionToMarsCommon;
 
 namespace FMS;
 
 public class FMSMain {
 
+    // vars
+
     public static NetworkConnection JSD {get; private set;}
     public static NetworkConnection TB1 {get; private set;}
     public static NetworkConnection TB2 {get; private set;}
-
-    public static CancellationTokenSource matchCts = new CancellationTokenSource();
-    public static bool matchActive => !matchCts.IsCancellationRequested && allDevicesConnected;
+    
     public static bool allDevicesConnected => JSD.connected && TB1.connected && TB2.connected;
 
-    public static Task matchTask;
+    public static CancellationToken matchToken => matchCts.Token;
+    public static bool matchActive => !matchCts.IsCancellationRequested;
+
+    public static AllTeams team1Playing {
+        get;
+
+        private set {
+            field = settterTeam1Playing(value);
+        }
+    }
+
+    public static AllTeams team2Playing {
+        get;
+
+        private set {
+            field = settterTeam2Playing(value);
+        }
+    }
+
+    public static TeamControl team1;
+    public static TeamControl team2;
+
+    //public static Task matchTask;
+    
+    private static CancellationTokenSource matchCts = new CancellationTokenSource();
 
     // entry point
 
@@ -31,15 +51,15 @@ public class FMSMain {
         connectToDevices();
 
         
-        JSD.when("HelloFMS", (MessageContext pMessageContext) => {
+        JSD.whenMessage("HelloFMS", (MessageContext pMessageContext) => {
             Debugger.print("Hello, JSD");
         });
 
-        TB1.when("HelloFMS", (MessageContext pMessageContext) => {
+        TB1.whenMessage("HelloFMS", (MessageContext pMessageContext) => {
             Debugger.print("Hello, TB1");
         });
 
-        TB2.when("HelloFMS", (MessageContext pMessageContext) => {
+        TB2.whenMessage("HelloFMS", (MessageContext pMessageContext) => {
             Debugger.print("Hello, TB2");
         });
 
@@ -55,9 +75,10 @@ public class FMSMain {
             () => handleConnectionLost(TB2)
         );
 
-        startDevices();
+        team1 = new TeamControl(TeamSide.TEAM_1, JSD, TB1);
+        team2 = new TeamControl(TeamSide.TEAM_2, JSD, TB2);
 
-        //startMatch();
+        startDevices();
         
         await Task.Delay(Timeout.Infinite);
 
@@ -66,28 +87,131 @@ public class FMSMain {
 
     // api
 
-    public static void startMatch() {
+    public static void startMatch(AllTeams pTeam1Playing, AllTeams pTeam2Playing) {
+        if (matchActive) { return; }
+
         if (!allDevicesConnected) {
             Debugger.print("Wait for all devices to connect before starting match", pErrorLevel:Debugger.ErrorLevel.WARNING);
             return;
         }
 
+        team1Playing = pTeam1Playing;
+        team2Playing = pTeam2Playing;
+
         Debugger.print("Starting match...");
+        Debugger.print($"Team 1: {pTeam1Playing}");
+        Debugger.print($"Team 2: {pTeam2Playing}");
 
         // Reset cts
         matchCts.Cancel();
         matchCts.Dispose();
         matchCts = new CancellationTokenSource();
 
-        matchTask = handleMatch(matchCts.Token).IfFaultedThrowToTop();
+        //matchTask = handleMatch(matchCts.Token).IfFaultedThrowToTop();
+
+        Message matchInfoMessage = Message.create(
+            "matchInfo",
+            MessageFlags.PUBLISH,
+            new MatchInfo(pTeam1Playing, pTeam2Playing, true)
+        );
+
+        TB1.message(matchInfoMessage);
+        TB2.message(matchInfoMessage);
+        JSD.message(matchInfoMessage);
+
+        team1.startTimer();
+        team2.startTimer();
+
+        Debugger.print("Match started");
     }
 
     public static void stopMatch() {
+        if (!matchActive) { return; }
+
         Debugger.print("Stopping match...");
         matchCts.Cancel();
+
+        Message matchInfoMessage = Message.create(
+            "matchInfo",
+            MessageFlags.PUBLISH,
+            new MatchInfo(team1Playing, team2Playing, false)
+        );
+
+        TB1.message(matchInfoMessage);
+        TB2.message(matchInfoMessage);
+        JSD.message(matchInfoMessage);
+
+        Debugger.print("Match stopped");
+    }
+    
+    
+    public static void setTeamPlaying(TeamSide pSide, AllTeams pTeamPlaying) {
+        switch (pSide) {
+            case TeamSide.TEAM_1:
+                team1Playing = pTeamPlaying;
+                break;
+            case TeamSide.TEAM_2:
+                team2Playing = pTeamPlaying;
+                break;
+        }
     }
 
+    public static AllTeams getTeamPlaying(TeamSide pSide) {
+        switch (pSide) {
+            case TeamSide.TEAM_1:
+                return team1Playing;
+            case TeamSide.TEAM_2:
+                return team2Playing;
+        }
+
+        return AllTeams.MERCURY;
+    }
+
+    public static void setTeamScore(TeamSide pSide, int pScore) {
+        switch (pSide) {
+            case TeamSide.TEAM_1:
+                team1.score = pScore;
+                break;
+            case TeamSide.TEAM_2:
+                team2.score = pScore;
+                break;
+        }
+    }
+
+    public static int getTeamScore(TeamSide pSide) {
+        switch (pSide) {
+            case TeamSide.TEAM_1:
+                return team1.score;
+            case TeamSide.TEAM_2:
+                return team2.score;
+        }
+
+        return 0;
+    }
+    
     // functions
+
+    // setters
+
+    private static AllTeams settterTeam1Playing(AllTeams pValue) {
+        return pValue;
+    }
+
+    private static AllTeams settterTeam2Playing(AllTeams pValue) {
+        return pValue;
+    }
+
+    // private static async Task handleMatch(CancellationToken pToken) {
+    //     Debugger.print("Match task started");
+
+    //     while (matchActive) {
+    //         await Task.Delay(500, pToken);
+    //     }
+
+    //     Debugger.print("Match task stopped");
+    // }
+
+    // networking
 
     private static async void connectToDevices() {
         Debugger.print("Waiting for devices to connect...");
@@ -117,14 +241,4 @@ public class FMSMain {
         stopMatch();
     }
 
-    private static async Task handleMatch(CancellationToken pToken) {
-        Debugger.print("Match started");
-
-        while (matchActive) {
-            Debugger.print("Doing match stuff");
-            await Task.Delay(500, pToken);
-        }
-
-        Debugger.print("Match stopped");
-    }
 }

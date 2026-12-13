@@ -24,7 +24,24 @@ public unsafe class Message {
 
     public static Message create(
         string pCommandName,
-        MessageFlags pCommandFlags = MessageFlags.NONE,
+        INetworkable pPayload = null
+    ) {
+        if (pPayload == null) {
+            return create(MessageFlags.NONE, pCommandName, false, null, null);
+        }
+
+        return create(
+            MessageFlags.NONE,
+            pCommandName,
+            true,
+            pPayload.GetType(),
+            pPayload.asBytes().ToArray()
+        );
+    }
+
+    public static Message create(
+        string pCommandName,
+        MessageFlags pCommandFlags,
         INetworkable pPayload = null
     ) {
         if (pPayload == null) {

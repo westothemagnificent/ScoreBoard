@@ -121,7 +121,7 @@ public class NetworkConnection : IAsyncDisposable {
 
     // adding
 
-    public void when(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+    public void whenMessage(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
         if (pWhenMessageEvent == null || string.IsNullOrEmpty(pMessageName)) { return; }
 
         bool hasOtherSubscribers = !whenMessageEvents.TryAdd(pMessageName, new List<WhenMessageEvent> {pWhenMessageEvent} );
@@ -153,7 +153,7 @@ public class NetworkConnection : IAsyncDisposable {
     
     // removing
 
-    public void removeWhen(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+    public void removeWhenMessage(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
         if (pWhenMessageEvent == null || string.IsNullOrEmpty(pMessageName)) { return; }
 
         if (whenMessageEvents.TryGetValue(pMessageName, out List<WhenMessageEvent> list)) {

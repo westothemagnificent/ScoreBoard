@@ -7,27 +7,41 @@ namespace FMS;
 public partial class MatchCommand {
     // required
 
-    [Option("start", SetName = "mode_start", HelpText = "Starts the match")]
-    public bool start { get; set; }
+    [Value(0, Required = true, MetaName = "action")]
+    public string action { get; set; }
 
-    [Option("stop", SetName = "mode_stop", HelpText = "Stops the match, use of this option is heavily discouraged. Use keybinds for fast response times")]
-    public bool _stopBacker { get; set; }
+    [Option("team1", Required = false)]
+    public AllTeams? team1 { get; set; }
 
-    [Option("end", SetName = "mode_stop", Hidden = true)]
-    public bool _endBacker { get; set; }
-
-    public bool stop => _stopBacker || _endBacker;
+    [Option("team2", Required = false)]
+    public AllTeams? team2 { get; set; }
 
     // normal
 
     // running
 
     public static int run(MatchCommand opts) {
-        if (opts.stop) {
-            FMSMain.stopMatch();
-        }
-        else if (opts.start) {
-            FMSMain.startMatch();
+    
+        switch (opts.action) {
+            case "start":
+                if (opts.team1.HasValue || opts.team2.HasValue) {
+                    FMSMain.startMatch(opts.team1.Value, opts.team2.Value);
+                }
+                else {
+                    Debugger.print("Invalid match action defaulting to stop for safety...", pErrorLevel:Debugger.ErrorLevel.WARNING);
+                    FMSMain.stopMatch();
+                }
+                
+                break;
+
+            case "stop":
+                FMSMain.stopMatch();
+                break;
+
+            default:
+                Debugger.print("Invalid match action defaulting to stop for safety...", pErrorLevel:Debugger.ErrorLevel.WARNING);
+                FMSMain.stopMatch();
+                break;
         }
 
         return 0;

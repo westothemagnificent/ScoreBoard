@@ -33,15 +33,14 @@ public static class NetworkConstants {
         int.TryParse(Environment.GetEnvironmentVariable("TB2_PORT"), out int v) ? v : -1;
 }
 
-public static class ErrorCodes
-{
+public static class ErrorCodes {
     public const ushort ERROR_GENERIC = 1;
     public const ushort NETWORK_ERROR_GENERIC = 2;
     public const ushort NETWORK_ERROR_UNABLE_REGISTER_NETWORKABLE = 3;
     public const ushort ENV_LOAD_FAILED = 68;
 }
 
-public enum TeamsPlaying {
+public enum TeamSide {
     TEAM_1,
     TEAM_2
 }
@@ -56,5 +55,8 @@ public enum AllTeams {
 public enum MessageFlags : byte {
     GET = 1 << 0,
     PUBLISH = 1 << 1,
+    EVENT = 1 << 2,
+    RESPONSE = 1 << 3,
+    REQUEST = 1 << 4,
     NONE = 0
 }
