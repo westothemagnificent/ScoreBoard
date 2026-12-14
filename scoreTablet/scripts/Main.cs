@@ -84,39 +84,18 @@ public partial class Main : Control {
 
         FMS.whenConnected(
         (bool pFirstConnection) => {
-            Debugger.print("Sending message");
-            FMS.message(Message.create("HelloFMS"));
-        }
-        );
-
-        FMS.whenConnectionLost(
-        () => {
-            matchCts.Cancel();
-        }
-        );
-
-        FMS.whenMessage("matchInfo",
-        (MessageContext context) => {
-            if ((context.message.commandFlags & MessageFlags.PUBLISH) == 0 || !context.message.hasPayload) { return; }
-
-            MatchInfo? newMatchInfo = context.message.getPayload<MatchInfo>();
-
-            if (!newMatchInfo.HasValue) { return; }
-
-            MatchInfo matchInfo = newMatchInfo.Value;
-
-            if (matchInfo.matchActive && matchCts.IsCancellationRequested) {
-                matchCts.Cancel();
-                matchCts.Dispose();
-                matchCts = new CancellationTokenSource();
+            if (pFirstConnection) {
+                Debugger.print("Hello, FMS");
             }
-            else if (!matchInfo.matchActive && !matchCts.IsCancellationRequested) {
-                matchCts.Cancel();
+            else {
+                Debugger.print("Welcome back, FMS");
             }
-
-            myTeamPlaying = isTB1 ? matchInfo.team1Playing : matchInfo.team2Playing;
         }
         );
+
+        FMS.whenConnectionLost(() => { matchCts.Cancel(); });
+
+        FMS.whenMessagePublish("matchInfo", (MessageContext context) => updateMatchInfo(context));
     }
 
     public override async void _ExitTree() {
@@ -124,4 +103,19 @@ public partial class Main : Control {
     }
 
     // functions
+
+    private void updateMatchInfo(MessageContext context) {
+        if (context.message.getPayload<MatchInfo>() is not MatchInfo matchInfo) { return; }
+
+        if (matchInfo.matchActive && matchCts.IsCancellationRequested) {
+            matchCts.Cancel();
+            matchCts.Dispose();
+            matchCts = new CancellationTokenSource();
+        }
+        else if (!matchInfo.matchActive && !matchCts.IsCancellationRequested) {
+            matchCts.Cancel();
+        }
+
+        myTeamPlaying = isTB1 ? matchInfo.team1Playing : matchInfo.team2Playing;
+    }
 }

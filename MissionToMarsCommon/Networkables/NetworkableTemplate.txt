@@ -1,0 +1,16 @@
+using System;
+using System.Runtime.InteropServices;
+
+namespace MissionToMarsCommon;
+
+
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public struct <YourNetworkable> : INetworkable {
+    public static byte __networkableId { get; set; }
+
+    // vars
+
+    // functions
+
+    public ReadOnlySpan<byte> asBytes() => MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref this, 1));
+}

@@ -30,7 +30,7 @@ public class NetworkConnection : IAsyncDisposable {
 
     // events
 
-    private readonly Dictionary<string, List<WhenMessageEvent>> whenMessageEvents = new();
+    private readonly Dictionary<WhenMessageTrigger, List<WhenMessageEvent>> whenMessageEvents = new();
 
     private event ConnectedEvent connectedEvent;
     private event ConnectionLostEvent connectionLostEvent;
@@ -109,6 +109,8 @@ public class NetworkConnection : IAsyncDisposable {
     }
 
     public bool message(Message pMessage) {
+        if (Debugger.errorIf(pMessage == null)) { return false; }
+
         if (!messagesToWrite.Writer.TryWrite(pMessage)) {
             Debugger.printError("Writing to message channel failed, this might because the connection is shuting down");
             return false;
@@ -121,13 +123,45 @@ public class NetworkConnection : IAsyncDisposable {
 
     // adding
 
-    public void whenMessage(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+    public void whenMessageGet(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        whenMessage(pMessageName, MessageFlags.GET, pWhenMessageEvent);
+    }
+
+    public void whenMessagePublish(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        whenMessage(pMessageName, MessageFlags.PUBLISH | MessageFlags.PAYLOAD, pWhenMessageEvent);
+    }
+
+    public void whenMessageGetAndPublish(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        whenMessage(pMessageName, MessageFlags.GET | MessageFlags.PUBLISH | MessageFlags.PAYLOAD, pWhenMessageEvent);
+    }
+
+    public void whenGetResponse(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        whenMessage(pMessageName, MessageFlags.GET | MessageFlags.RESPONSE | MessageFlags.PAYLOAD, pWhenMessageEvent);
+    }
+
+    public void whenGetAndPublishResponse(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        whenMessage(pMessageName, MessageFlags.GET | MessageFlags.PUBLISH | MessageFlags.RESPONSE | MessageFlags.PAYLOAD, pWhenMessageEvent);
+    }
+
+    public void whenResponse(Message pAsker, WhenMessageEvent pWhenMessageEvent) {
+        if (pAsker == null || pAsker.flags.HasAnyFlags(MessageFlags.RESPONSE)) {
+            return;
+        }
+
+        whenMessage(pAsker.name, pAsker.flags.AddFlags(MessageFlags.RESPONSE | MessageFlags.PAYLOAD), pWhenMessageEvent);
+    }
+
+    public void whenMessage(string pMessageName, MessageFlags pExactFlags, WhenMessageEvent pWhenMessageEvent) {
         if (pWhenMessageEvent == null || string.IsNullOrEmpty(pMessageName)) { return; }
 
-        bool hasOtherSubscribers = !whenMessageEvents.TryAdd(pMessageName, new List<WhenMessageEvent> {pWhenMessageEvent} );
+        WhenMessageTrigger trigger = new WhenMessageTrigger(pMessageName, pExactFlags);
 
-        if (hasOtherSubscribers) {
-            whenMessageEvents[pMessageName].Add(pWhenMessageEvent);
+        lock (whenMessageEvents) {
+            bool hasOtherSubscribers = !whenMessageEvents.TryAdd(trigger, new List<WhenMessageEvent> {pWhenMessageEvent} );
+
+            if (hasOtherSubscribers) {
+                whenMessageEvents[trigger].Add(pWhenMessageEvent);
+            }
         }
     }
 
@@ -153,11 +187,46 @@ public class NetworkConnection : IAsyncDisposable {
     
     // removing
 
-    public void removeWhenMessage(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+    public void removeWhenMessageGet(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        removeWhenMessage(pMessageName, MessageFlags.GET, pWhenMessageEvent);
+    }
+
+    public void removeWhenMessagePublish(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        removeWhenMessage(pMessageName, MessageFlags.PAYLOAD, pWhenMessageEvent);
+    }
+
+    public void removeWhenMessageGetAndPublish(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        removeWhenMessage(pMessageName, MessageFlags.GET | MessageFlags.PAYLOAD, pWhenMessageEvent);
+    }
+
+    public void removeWhenGetResponse(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        removeWhenMessage(pMessageName, MessageFlags.GET | MessageFlags.RESPONSE | MessageFlags.PAYLOAD, pWhenMessageEvent);
+    }
+
+    public void removeWhenGetAndPublishResponse(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
+        removeWhenMessage(pMessageName, MessageFlags.GET | MessageFlags.PUBLISH | MessageFlags.RESPONSE | MessageFlags.PAYLOAD, pWhenMessageEvent);
+    }
+
+    public void removeWhenResponse(Message pMessage, WhenMessageEvent pWhenMessageEvent) {
+        if (pMessage == null) { return; }
+
+        removeWhenMessage(pMessage.name, pMessage.flags.AddFlags(MessageFlags.RESPONSE | MessageFlags.PAYLOAD), pWhenMessageEvent);
+    }
+
+    // FIXME: Possibly rework this function
+    public void removeWhenMessage(string pMessageName, MessageFlags pExactFlags, WhenMessageEvent pWhenMessageEvent) {
         if (pWhenMessageEvent == null || string.IsNullOrEmpty(pMessageName)) { return; }
 
-        if (whenMessageEvents.TryGetValue(pMessageName, out List<WhenMessageEvent> list)) {
+        WhenMessageTrigger trigger = new WhenMessageTrigger(pMessageName, pExactFlags);
+
+        lock (whenMessageEvents) {
+            if (!whenMessageEvents.TryGetValue(trigger, out List<WhenMessageEvent> list)) { return; }
+
             list.Remove(pWhenMessageEvent);
+
+            if (list.Count == 0) {
+                whenMessageEvents.Remove(trigger);
+            }
         }
     }
 
@@ -185,16 +254,16 @@ public class NetworkConnection : IAsyncDisposable {
 
     private async Task handleClient() {
         try {
-            CancellationTokenSource eventCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
+            using CancellationTokenSource runCts = CancellationTokenSource.CreateLinkedTokenSource(lifetimeCts.Token);
             
-            Task events = handleEvents(eventCts.Token);
-            Task connection = handleConnection(lifetimeCts.Token);
+            Task events = handleEvents(runCts.Token);
+            Task connection = handleConnection(runCts.Token);
 
-            await connection;
+            await Task.WhenAny(connection, events);
+            
+            runCts.Cancel();
 
-            eventCts.Cancel();
-
-            await events;
+            await Task.WhenAll(connection, events).AllowCanceled();
         }
         catch (OperationCanceledException) {
             // Expected
@@ -209,59 +278,59 @@ public class NetworkConnection : IAsyncDisposable {
             if (connected) {
 
                 using CancellationTokenSource connectionCts = CancellationTokenSource.CreateLinkedTokenSource(pLifetimeToken);
-                using NetworkStream stream = tcpClient.GetStream();
-
-                // Hand shake
-
-                HandShake myHandShake = new HandShake(NetworkObjectManager.registrySignature);
-
-                await stream.WriteAsync(myHandShake.asBytes().ToArray(), connectionCts.Token);
-
-                byte[] otherHandShakeBytes = new byte[Unsafe.SizeOf<HandShake>()];
-
-                await stream.ReadExactlyAsync(otherHandShakeBytes, connectionCts.Token);
-
-                HandShake otherHandShake = Unsafe.ReadUnaligned<HandShake>(ref otherHandShakeBytes[0]);
-
-                if (myHandShake != otherHandShake) {
-
-                    Debugger.print(myHandShake.registrySig);
-                    Debugger.print(otherHandShake.registrySig);
-
-                    if (role == NetworkConnectionRole.OUTBOUND) {
-                        Debugger.print($"Unable to connect fully to ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
-                        Debugger.print("Hint: The Network Registry is likely being out of sync. Rebuild with the updated code.", pErrorLevel:Debugger.ErrorLevel.FAIL);
-
-                        // Kill current client
-                        tcpClient?.Dispose();
-                        tcpClient = null;
-
-                        // Also give up
-                        break;
-                    }
-                    else {
-                        Debugger.print($"Unable to fully accept client ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
-
-                        // Kill current client
-                        tcpClient?.Dispose();
-                        tcpClient = null;
-
-                        // Skip
-                        continue;
-                    }
-                }
-
-                // Begin read / write tasks
-
-                Task read = handleRead(stream, connectionCts.Token);
-                Task write = handleWrite(stream, connectionCts.Token);
-                
-                connectedEvent?.Invoke(firstConnectionFlag);
-                firstConnectionFlag = false;
-
-                Debugger.print($"Client connected: {ipEndPoint}");
 
                 try {
+                    using NetworkStream stream = tcpClient.GetStream();
+
+                    // Hand shake
+
+                    HandShake myHandShake = new HandShake(NetworkObjectManager.registrySignature);
+
+                    await stream.WriteAsync(myHandShake.asBytes().ToArray(), connectionCts.Token);
+
+                    byte[] otherHandShakeBytes = new byte[Unsafe.SizeOf<HandShake>()];
+
+                    await stream.ReadExactlyAsync(otherHandShakeBytes, connectionCts.Token);
+
+                    HandShake otherHandShake = Unsafe.ReadUnaligned<HandShake>(ref otherHandShakeBytes[0]);
+
+                    if (myHandShake != otherHandShake) {
+
+                        Debugger.print(myHandShake.registrySig);
+                        Debugger.print(otherHandShake.registrySig);
+
+                        if (role == NetworkConnectionRole.OUTBOUND) {
+                            Debugger.print($"Unable to connect fully to ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
+                            Debugger.print("Hint: The Network Registry is likely being out of sync. Rebuild with the updated code.", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+                            // Kill current client
+                            tcpClient?.Dispose();
+                            tcpClient = null;
+
+                            // Also give up
+                            break;
+                        }
+                        else {
+                            Debugger.print($"Unable to fully accept client ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
+
+                            // Kill current client
+                            tcpClient?.Dispose();
+                            tcpClient = null;
+
+                            // Skip
+                            continue;
+                        }
+                    }
+
+                    // Begin read / write tasks
+
+                    Task read = handleRead(stream, connectionCts.Token);
+                    Task write = handleWrite(stream, connectionCts.Token);
+                    
+                    connectedEvent?.Invoke(firstConnectionFlag);
+                    firstConnectionFlag = false;
+
+                    Debugger.print($"Client connected: {ipEndPoint}");
 
                     // Cancel when either finishes
                     await Task.WhenAny(read, write).AllowCanceled();
@@ -308,7 +377,7 @@ public class NetworkConnection : IAsyncDisposable {
 
             tcpClient = newClient;
 
-            if (firstConnectionFlag) {
+            if (!firstConnectionFlag) {
                 if (connected) {
                     connectionRestoredEvent?.Invoke();
 
@@ -318,10 +387,12 @@ public class NetworkConnection : IAsyncDisposable {
                     connectionRestoreFailedEvent?.Invoke();
 
                     Debugger.print($"Could not restore connection to ({ipEndPoint})...", pErrorLevel:Debugger.ErrorLevel.FAIL);
-                    
-                    // Retry again in 2 seconds
-                    await Task.Delay(2000, pLifetimeToken);
                 }
+            }
+
+            if (!connected) {
+                // Retry again in 2 seconds
+                await Task.Delay(2000, pLifetimeToken);
             }
         }
         
@@ -379,7 +450,9 @@ public class NetworkConnection : IAsyncDisposable {
                 continue;
             }
 
-            if (Debugger.failIf(message == null, ErrorCodes.ERROR_GENERIC)) {
+            if (Debugger.errorIf(message == null, ErrorCodes.ERROR_GENERIC)) {
+                // Purge bad message
+                messagesToWrite.Reader.TryRead(out _);
                 continue;
             }
 
@@ -396,11 +469,21 @@ public class NetworkConnection : IAsyncDisposable {
     private async Task handleEvents(CancellationToken pToken) {
         await foreach (Message message in messagesToRead.Reader.ReadAllAsync(pToken)) {
 
-            if (whenMessageEvents.TryGetValue(message.commandName, out List<WhenMessageEvent> subscribers)) {
+            WhenMessageTrigger candidate = new WhenMessageTrigger(message.name, message.flags);
 
-                foreach (WhenMessageEvent subscriber in subscribers) {
-                    subscriber?.Invoke(new MessageContext(message, this));
+            WhenMessageEvent[] subscribers;
+            
+            lock (whenMessageEvents) {
+                if (!whenMessageEvents.TryGetValue(candidate, out List<WhenMessageEvent> list)) {
+                    Debugger.print($"No subs :( for {candidate.name} {candidate.exactFlags}");
+                    continue;
                 }
+
+                subscribers = list.ToArray();
+            }
+
+            foreach (WhenMessageEvent subscriber in subscribers) {
+                subscriber?.Invoke(new MessageContext(message, this));
             }
         }
     }
@@ -567,6 +650,29 @@ public delegate void ConnectionLostEvent();
 public delegate void ConnectionRestoredEvent();
 public delegate void ConnectionRestoreFailedEvent();
 public delegate void ConnectionDoneEvent();
+
+public readonly record struct WhenMessageTrigger(string name, MessageFlags exactFlags); // {
+
+    // public readonly string name;
+    // public readonly MessageFlags requiredFlags;
+
+    // public WhenMessageTrigger(string pName, MessageFlags pRequiredFlags) {
+    //     if (name == null) { pName = ""; }
+
+    //     name = pName;
+    //     requiredFlags = pRequiredFlags;
+    // }
+
+    // // Only name based equality
+
+    // public readonly bool Equals(WhenMessageTrigger other) => other.name.Equals(other.name);
+    // public override readonly bool Equals(object obj) => obj is HandShake other && Equals(other);
+
+    // public override readonly int GetHashCode() => HashCode.Combine(registrySig);
+
+    // public static bool operator ==(HandShake left, HandShake right) => left.Equals(right);
+    // public static bool operator !=(HandShake left, HandShake right) => !left.Equals(right);
+//}
 
 public struct MessageContext {
     // data

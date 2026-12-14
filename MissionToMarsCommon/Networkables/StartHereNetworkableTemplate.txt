@@ -9,7 +9,7 @@ namespace MissionToMarsCommon; // And this is the namespace
 [StructLayout(LayoutKind.Sequential, Pack = 1)] // <-- Don't worry about this
 //            vvvvvvvvvvvvvvvvv Enter your networkable's name
 public struct <YourNetworkable> : INetworkable {
-    public static uint __networkableId { get; set; }
+    public static byte __networkableId { get; set; }
 
     // vars
 

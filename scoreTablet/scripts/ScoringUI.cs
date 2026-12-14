@@ -117,9 +117,8 @@ public partial class ScoringUI : Control {
     }
 
     public void updateFMSScore() {
-        Message message = Message.create(
+        Message message = Message.createGetAndPublish(
             "score",
-            MessageFlags.PUBLISH,
             new ScoreInfo(score)
         );
 

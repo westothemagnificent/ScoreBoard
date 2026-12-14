@@ -55,8 +55,34 @@ public enum AllTeams {
 public enum MessageFlags : byte {
     GET = 1 << 0,
     PUBLISH = 1 << 1,
-    EVENT = 1 << 2,
-    RESPONSE = 1 << 3,
-    REQUEST = 1 << 4,
-    NONE = 0
+    RESPONSE = 1 << 2,
+    PAYLOAD = 1 << 3,
+    NONE = 0,
+    ALL = GET | PUBLISH | RESPONSE | PAYLOAD
+}
+
+public static class MessageFlagsExtensions {
+    public static bool HasExactFlags(this MessageFlags flags, MessageFlags pCombinedFlags) {
+        return flags == pCombinedFlags;
+    }
+
+    public static bool HasAllFlags(this MessageFlags flags, MessageFlags pCombinedFlags) {
+        return (flags & pCombinedFlags) == pCombinedFlags;
+    }
+
+    public static bool HasAnyFlags(this MessageFlags flags, MessageFlags pCombinedFlags) {
+        return (flags & pCombinedFlags) != 0;
+    }
+
+    public static MessageFlags AddFlags(this MessageFlags flags, MessageFlags pCombinedFlags) {
+        flags |= pCombinedFlags;
+
+        return flags;
+    }
+
+    public static MessageFlags RemoveFlags(this MessageFlags flags, MessageFlags pCombinedFlags) {
+        flags &= ~pCombinedFlags;
+
+        return flags;
+    }
 }

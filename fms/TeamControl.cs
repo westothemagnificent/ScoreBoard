@@ -32,10 +32,10 @@ public class TeamControl {
         display = pDisplay;
         tablet = pTablet;
 
-        display.whenMessage("syncTime", syncTimerEvent);
-        tablet.whenMessage("syncTime", syncTimerEvent);
+        display.whenMessageGet("syncTime", syncTimerResponder);
+        tablet.whenMessageGet("syncTime", syncTimerResponder);
 
-        tablet.whenMessage("score", tabletSetScore);
+        tablet.whenMessageGetAndPublish("score", tabletSetScore);
     }
 
     // api
@@ -45,7 +45,7 @@ public class TeamControl {
 
         Message message = Message.create(
             "startTime",
-            MessageFlags.EVENT
+            MessageFlags.NONE
         );
 
         tablet.message(message);
@@ -59,7 +59,7 @@ public class TeamControl {
 
         Message message = Message.create(
             "stopTime",
-            MessageFlags.EVENT
+            MessageFlags.NONE
         );
 
         tablet.message(message);
@@ -73,15 +73,13 @@ public class TeamControl {
     private int settterScore(int pValue) {
         int newScore = Math.Max(pValue, 0);
 
-        Message messageTablet = Message.create(
+        Message messageTablet = Message.createGetAndPublishResponse(
             "score",
-            MessageFlags.PUBLISH | MessageFlags.RESPONSE,
             new ScoreInfo(newScore)
         );
 
-        Message messageDisplay = Message.create(
+        Message messageDisplay = Message.createPublish(
             "score",
-            MessageFlags.PUBLISH,
             new ScoreInfo(newScore)
         );
         
@@ -96,30 +94,21 @@ public class TeamControl {
     private void tabletSetScore(MessageContext context) {
         if (!FMSMain.matchActive) { return; }
 
-        Message message = context.message;
+        if (context.message.getPayload<ScoreInfo>() is not ScoreInfo scoreInfo) { return; }
 
-        if ((message.commandFlags & MessageFlags.PUBLISH) == 0 || !message.hasPayload) { return; }
+        if (scoreInfo.score == score) { return; }
 
-        ScoreInfo? scoreInfoMaybe = message.getPayload<ScoreInfo>();
-
-        if (!scoreInfoMaybe.HasValue) { return; }
-
-        int newScore = scoreInfoMaybe.Value.score;
-
-        if (newScore == score) { return; }
-
-        score = newScore;
+        score = scoreInfo.score;
     }
 
-    private void syncTimerEvent(MessageContext context) {
-        Message message = Message.create(
-            "syncTime",
-            MessageFlags.PUBLISH | MessageFlags.EVENT | MessageFlags.RESPONSE,
+    private void syncTimerResponder(MessageContext context) {
+        Message message = Message.createResponse(
+            context.message,
             new TimeInfo(time)
         );
 
         context.thisConnection.message(message);
 
-        Debugger.print($"{side} timer sync requested");
+        Debugger.print($"{side} responded to timer sync request");
     }
 }

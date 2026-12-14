@@ -1,56 +1,9 @@
 using System.Runtime.CompilerServices;
 
-
 namespace MissionToMarsCommon;
 
 public static partial class Debugger {
 
-	public static Verbosity verbosity {
-		get;
-
-		set {
-
-			if (field == value) return;
-
-			
-			switch(value) {
-
-				case Verbosity.NONE:
-					displayErrorLevel = ShowErrorLevels.NONE;
-					
-					callerInfoSimple = ShowErrorLevels.NONE;
-					callerInfoAll = ShowErrorLevels.NONE;
-					break;
-
-                case Verbosity.HIGH_PRIORITY_ONLY:
-					displayErrorLevel = ShowErrorLevels.HIGH_PRIORITY_ONLY;
-					
-					callerInfoSimple = ShowErrorLevels.NONE;
-					callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
-					break;
-                
-                case Verbosity.NORMAL:
-					displayErrorLevel = ShowErrorLevels.ALL;
-					
-					callerInfoSimple = ShowErrorLevels.NONE;
-					callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
-					break;
-				
-				case Verbosity.ALL:
-					displayErrorLevel = ShowErrorLevels.ALL;
-					
-					callerInfoSimple = ShowErrorLevels.NONE;
-					callerInfoAll = ShowErrorLevels.ALL;
-					break;
-
-			}
-			
-			print("Debugger verbosity changed! Above log(s) may have a incorrect verbosity", ErrorLevel.WARNING);
-
-			field = value;
-		}
-
-	} = Verbosity.NORMAL;
 
     public static Action<string> outputLineFunction = Console.WriteLine;
     public static Action<string> errorOutputLineFunction = Console.Error.WriteLine;
@@ -59,10 +12,70 @@ public static partial class Debugger {
     private static ShowErrorLevels displayErrorLevel = ShowErrorLevels.ALL;
 
 	private static ShowErrorLevels callerInfoSimple = ShowErrorLevels.NONE;
-
 	private static ShowErrorLevels callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
 
+	private static Verbosity verbosity = Verbosity.NORMAL_DEBUG;
+    
     // api
+
+    public static Verbosity setVerbosity(Verbosity pNewVerbosity, bool pQuiet = false) {
+
+        if (verbosity == pNewVerbosity) return verbosity;
+
+        switch(pNewVerbosity) {
+            
+            // FIXME: Verbosity.NONE still allows ErrorLevel.NONE messages to be printed
+            case Verbosity.NONE:
+                displayErrorLevel = ShowErrorLevels.NONE;
+                
+                callerInfoSimple = ShowErrorLevels.NONE;
+                callerInfoAll = ShowErrorLevels.NONE;
+                break;
+
+            case Verbosity.HIGH_PRIORITY_ONLY:
+                displayErrorLevel = ShowErrorLevels.HIGH_PRIORITY_ONLY;
+                
+                callerInfoSimple = ShowErrorLevels.NONE;
+                callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
+                break;
+            
+            case Verbosity.NORMAL:
+                displayErrorLevel = ShowErrorLevels.NORMAL;
+                
+                callerInfoSimple = ShowErrorLevels.NONE;
+                callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
+                break;
+            
+            case Verbosity.NORMAL_DEBUG:
+                displayErrorLevel = ShowErrorLevels.ALL;
+                
+                callerInfoSimple = ShowErrorLevels.NONE;
+                callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
+                break;
+            
+            case Verbosity.ALL:
+                displayErrorLevel = ShowErrorLevels.ALL;
+                
+                callerInfoSimple = ShowErrorLevels.HIGH_PRIORITY_ONLY.invert();
+                callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
+                break;
+
+        }
+
+        Verbosity oldVerbosity = verbosity;
+        
+        verbosity = pNewVerbosity;
+
+        if (!pQuiet) {
+            print("Debugger verbosity changed! Above log(s) may have a incorrect verbosity", pErrorLevel:ErrorLevel.NONE);
+        }
+
+        return oldVerbosity;
+    }
+
+    public static Verbosity getVerbosity() {
+        return verbosity;
+    }
 
     public static void print(
 		object pMessage,
@@ -125,12 +138,24 @@ public static partial class Debugger {
 	) {
         if (!pCondition) { return false; }
 
-        fatalError($"<Condition met: {pConditionString}> " + pMessage, pErrorCode, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+        fatalError($"<Condition met: {pConditionString}>{pMessage?.ToString() ?? " "}", pErrorCode, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
 
         return true;
     }
 
-    public static bool failIf(
+    public static bool fatalIfNow(
+		object pCondition,
+		ushort pErrorCode,
+		[CallerMemberName] string pMemberName = "",
+		[CallerFilePath] string pFilePath = "",
+		[CallerLineNumber] int pLineNumber = -1
+	) {
+        fatalError($"<Condition met: {pCondition?.ToString() ?? "[NO_MESSAGE_GIVEN]"}> ", pErrorCode, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+
+        return true;
+    }
+
+    public static bool errorIf(
 		bool pCondition,
 		object pMessage = null,
 		[CallerArgumentExpression(nameof(pCondition))] string pConditionString = "",
@@ -140,33 +165,60 @@ public static partial class Debugger {
 	) {
         if (!pCondition) { return false; }
 
-        print($"<Condition met: {pConditionString}> " + pMessage, pErrorLevel:ErrorLevel.ERROR, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+        print($"<Condition met: {pConditionString}>{pMessage?.ToString() ?? " "}", pErrorLevel:ErrorLevel.ERROR, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
 
         return true;
 
     }
 
-    public static bool fatalIfNow(
-		string pCondition,
-		ushort pErrorCode,
+
+    public static bool errorIfNow(
+		object pCondition,
 		[CallerMemberName] string pMemberName = "",
 		[CallerFilePath] string pFilePath = "",
 		[CallerLineNumber] int pLineNumber = -1
 	) {
-        fatalError($"<Condition met: {pCondition}> ", pErrorCode, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+        print($"<Condition met: {pCondition?.ToString() ?? "[NO_MESSAGE_GIVEN]"}> ", pErrorLevel:ErrorLevel.ERROR, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
 
         return true;
     }
 
-    public static bool failIf(
-		string pCondition,
-		[CallerMemberName] string pMemberName = "",
-		[CallerFilePath] string pFilePath = "",
-		[CallerLineNumber] int pLineNumber = -1
-	) {
-        print($"<Condition met: {pCondition}> ", pErrorLevel:ErrorLevel.ERROR, pMemberName:pMemberName, pFilePath:pFilePath, pLineNumber:pLineNumber);
+    // miscellaneous
 
-        return true;
+    public static void printBanner(string message) {
+        int width = Console.WindowWidth - message.Length;
+        string pattern = "_-";
+        string line; // fallback in case logic below fails
+
+        // build the repeated pattern line to fit the width
+        int repeatCount = (int)Math.Ceiling((double)width / pattern.Length);
+        line = string.Concat(Enumerable.Repeat(pattern, repeatCount)).Substring(0, width);
+
+        print(line,    pErrorLevel:ErrorLevel.NONE);
+        print(message, pErrorLevel:ErrorLevel.NONE);
+        print(line,    pErrorLevel:ErrorLevel.NONE);
+    }
+
+    public static void printFancyBanner(string message) {
+        int width = Console.WindowWidth;
+        string pattern = "_-";
+        string border = string.Concat(Enumerable.Repeat(pattern, (int) Math.Ceiling( (double) width / pattern.Length))).Substring(0, width);
+
+        // framed message
+        string framedMessage = $"|  {message}  |";
+        int padding = Math.Max((width - framedMessage.Length) / 2, 0);
+        string centeredMessage = new string(' ', padding) + framedMessage;
+
+        // top banner
+        string sigil = "█";
+        string topBanner = string.Concat(Enumerable.Repeat(sigil, width));
+
+        print(topBanner,       pErrorLevel:ErrorLevel.NONE);
+        print(border,          pErrorLevel:ErrorLevel.NONE);
+        print(centeredMessage, pErrorLevel:ErrorLevel.NONE);
+        print("\n",            pErrorLevel:ErrorLevel.NONE);
+        print(border,          pErrorLevel:ErrorLevel.NONE);
+        print(topBanner,       pErrorLevel:ErrorLevel.NONE);
     }
 
     // functions
@@ -209,7 +261,8 @@ public static partial class Debugger {
 		string message = getFullMessage(pMessage?.ToString() ?? "null", pErrorLevel, pCallerInfoMode, pMethodName, pFilepath, pLineNumber);
 
 		// Check before we print
-		if (string.IsNullOrEmpty(message)) return;
+        // Leave blank strings for newlines
+		if (message == null) return;
 
         if (pErrorLevel == ErrorLevel.ERROR || pErrorLevel == ErrorLevel.FATAL_ERROR) {
             errorOutputLineFunction(message);
@@ -221,7 +274,7 @@ public static partial class Debugger {
 
     // Get the string based on error level
     private static string getFullMessage(
-		string pMessage,
+		string pInputMessage,
 		ErrorLevel pErrorLevel,
 		CallerInfoMode pCallerInfoMode,
 		string pMethodName,
@@ -229,8 +282,10 @@ public static partial class Debugger {
 		int pLineNumber
 	) {
 
-        // Detect if the string should be print based on error level
+        // Detect if the message should be printed based on error level
         if (!displayErrorLevel.shouldShow(pErrorLevel)) { return ""; }
+
+        string message = getWithCallerInfo(pInputMessage, pErrorLevel, pCallerInfoMode, pMethodName, pFilepath, pLineNumber);
 		
         string prefix = "";
 
@@ -238,7 +293,7 @@ public static partial class Debugger {
         switch (pErrorLevel) {
             
             case ErrorLevel.NONE:
-                return pMessage;
+                return message;
             
             case ErrorLevel.DEBUG:
                 prefix += "DEBUG :";
@@ -272,32 +327,36 @@ public static partial class Debugger {
                 return "";
         }
 
-        if (pCallerInfoMode != CallerInfoMode.NONE) prefix += getCallerInfo(pErrorLevel, pCallerInfoMode, pMethodName, pFilepath, pLineNumber);
-
-        return $"{prefix} {pMessage}";
+        return $"{prefix} {message}";
     }
 
-    private static string getCallerInfo(
+    private static string getWithCallerInfo(
+        string pMessage,
 		ErrorLevel pErrorLevel,
 		CallerInfoMode pCallerInfoMode,
 		string pMethodName,
 		string pFilePath,
 		int pLineNumber
 	) {
+        if (pCallerInfoMode != CallerInfoMode.NONE || pErrorLevel == ErrorLevel.NONE) { return pMessage; }
+
         if (pCallerInfoMode == CallerInfoMode.SIMPLE || callerInfoSimple.shouldShow(pErrorLevel)) {
-            return $" [{pMethodName}]";
+            return $"[{pMethodName}@{Path.GetFileName(pFilePath)}:{pLineNumber}] {pMessage}";
         }
 		else if (pCallerInfoMode == CallerInfoMode.ALL || callerInfoAll.shouldShow(pErrorLevel)) {
-            return $" [{pMethodName} at {Path.GetFileName(pFilePath)}:{pLineNumber}]";
+            // FIXME: Remove our internal calls from stack trace
+            System.Diagnostics.StackTrace stackTrace = new(true);
+
+            return $"{pMessage} Stack Trace: {Environment.NewLine} {stackTrace.ToString()}";
         }
 
-		return "";
+		return pMessage;
     }
 
     
     // types
     
-    public class ShowErrorLevels {
+    public sealed class ShowErrorLevels {
 
         // vars
 
@@ -371,6 +430,42 @@ public static partial class Debugger {
 
 			return true;
 		}
+
+        public ShowErrorLevels and(ShowErrorLevels other) {
+            return new ShowErrorLevels(
+                showDebug && other.showDebug,
+                showGood && other.showGood,
+                showFail && other.showFail,
+                showNote && other.showNote,
+                showWarning && other.showWarning,
+                showError && other.showError,
+                showFatalError && other.showFatalError
+            );
+        }
+
+        public ShowErrorLevels or(ShowErrorLevels other) {
+            return new ShowErrorLevels(
+                showDebug || other.showDebug,
+                showGood || other.showGood,
+                showFail || other.showFail,
+                showNote || other.showNote,
+                showWarning || other.showWarning,
+                showError || other.showError,
+                showFatalError || other.showFatalError
+            );
+        }
+
+        public ShowErrorLevels invert() {
+            return new ShowErrorLevels(
+                !showDebug,
+                !showGood,
+                !showFail,
+                !showNote,
+                !showWarning,
+                !showError,
+                !showFatalError
+            );
+        }
     }
     
     // enums
@@ -397,6 +492,7 @@ public static partial class Debugger {
 		NONE,
 		HIGH_PRIORITY_ONLY,
 		NORMAL,
+        NORMAL_DEBUG,
 		ALL
 	}
 }

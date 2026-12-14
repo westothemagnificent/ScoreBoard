@@ -41,6 +41,10 @@ public class FMSMain {
     // entry point
 
     public static async Task Main() {
+        Debugger.printFancyBanner("FMS startup");
+        Debugger.print("", Debugger.ErrorLevel.NONE);
+        //Debugger.setVerbosity(Debugger.Verbosity.ALL, pQuiet:true);
+
         NetworkObjectManager.warmUp();
         
         CommandInputHandler.start();
@@ -51,29 +55,38 @@ public class FMSMain {
         connectToDevices();
 
         
-        JSD.whenMessage("HelloFMS", (MessageContext pMessageContext) => {
-            Debugger.print("Hello, JSD");
+        JSD.whenConnected((bool pFirstConnection) => {
+            if (pFirstConnection ) {
+                Debugger.print("Hello, JSD");
+            }
+            else {
+                Debugger.print("Welcome back, JSD");
+            }
         });
 
-        TB1.whenMessage("HelloFMS", (MessageContext pMessageContext) => {
-            Debugger.print("Hello, TB1");
+        TB1.whenConnected((bool pFirstConnection) => {
+            if (pFirstConnection ) {
+                Debugger.print("Hello, TB1");
+            }
+            else {
+                Debugger.print("Welcome back, TB1");
+            }
         });
 
-        TB2.whenMessage("HelloFMS", (MessageContext pMessageContext) => {
-            Debugger.print("Hello, TB2");
+        TB2.whenConnected((bool pFirstConnection) => {
+            if (pFirstConnection ) {
+                Debugger.print("Hello, TB2");
+            }
+            else {
+                Debugger.print("Welcome back, TB2");
+            }
         });
 
-        JSD.whenConnectionLost(
-            () => handleConnectionLost(JSD)
-        );
+        JSD.whenConnectionLost(() => handleConnectionLost(JSD));
 
-        TB1.whenConnectionLost(
-            () => handleConnectionLost(TB1)
-        );
+        TB1.whenConnectionLost(() => handleConnectionLost(TB1));
 
-        TB2.whenConnectionLost(
-            () => handleConnectionLost(TB2)
-        );
+        TB2.whenConnectionLost(() => handleConnectionLost(TB2));
 
         team1 = new TeamControl(TeamSide.TEAM_1, JSD, TB1);
         team2 = new TeamControl(TeamSide.TEAM_2, JSD, TB2);
@@ -109,9 +122,8 @@ public class FMSMain {
 
         //matchTask = handleMatch(matchCts.Token).IfFaultedThrowToTop();
 
-        Message matchInfoMessage = Message.create(
+        Message matchInfoMessage = Message.createPublish(
             "matchInfo",
-            MessageFlags.PUBLISH,
             new MatchInfo(pTeam1Playing, pTeam2Playing, true)
         );
 
@@ -122,7 +134,7 @@ public class FMSMain {
         team1.startTimer();
         team2.startTimer();
 
-        Debugger.print("Match started");
+        Debugger.printFancyBanner($"Match started: {team1Playing} VS {team2Playing}");
     }
 
     public static void stopMatch() {
@@ -131,9 +143,8 @@ public class FMSMain {
         Debugger.print("Stopping match...");
         matchCts.Cancel();
 
-        Message matchInfoMessage = Message.create(
+        Message matchInfoMessage = Message.createPublish(
             "matchInfo",
-            MessageFlags.PUBLISH,
             new MatchInfo(team1Playing, team2Playing, false)
         );
 
@@ -141,7 +152,10 @@ public class FMSMain {
         TB2.message(matchInfoMessage);
         JSD.message(matchInfoMessage);
 
-        Debugger.print("Match stopped");
+        team1.stopTimer();
+        team2.stopTimer();
+
+        Debugger.printBanner("Match stopped");
     }
     
     

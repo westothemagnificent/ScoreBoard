@@ -6,7 +6,7 @@ namespace MissionToMarsCommon;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public struct MatchInfo : INetworkable {
-    public static uint __networkableId { get; set; }
+    public static byte __networkableId { get; set; }
 
     public static readonly MatchInfo NO_MATCH_PLAYING = new MatchInfo(AllTeams.MERCURY, AllTeams.MERCURY, false);
 

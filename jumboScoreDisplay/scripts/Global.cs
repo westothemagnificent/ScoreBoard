@@ -29,10 +29,14 @@ public partial class Global : Node {
         FMS = NetworkConnection.connectTo(NetworkConstants.FMS_IP, NetworkConstants.FMS_PORT_JSD, pLocalPort:NetworkConstants.JSD_PORT);
 
         FMS.whenConnected(
-            (bool pFirstConnection) => {
-                Debugger.print("Sending message");
-                FMS.message(Message.create("HelloFMS"));
+        (bool pFirstConnection) => {
+            if (pFirstConnection) {
+                Debugger.print("Hello, FMS");
             }
+            else {
+                Debugger.print("Welcome back, FMS");
+            }
+        }
         );
 
         FMS.start();

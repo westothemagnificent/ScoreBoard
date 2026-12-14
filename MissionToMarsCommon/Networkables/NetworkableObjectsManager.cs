@@ -12,17 +12,17 @@ public static class NetworkObjectManager {
 
     // consts
     
-    public const uint ALWAYS_INVALID_ID = 0;
-    public const uint STARTING_ID = ALWAYS_INVALID_ID + 1;
+    public const byte ALWAYS_INVALID_ID = 0;
+    public const byte STARTING_ID = ALWAYS_INVALID_ID + 1;
 
     public static readonly Int256 registrySignature;
 
     // vars
 
-    private static Dictionary<uint, Type> networkables = new Dictionary<uint, Type>();
+    private static Dictionary<byte, Type> networkables = new Dictionary<byte, Type>();
 
     // Starts at 1. So 0 is used for invalid
-    private static uint idCounter = STARTING_ID; // 1
+    private static byte idCounter = STARTING_ID; // 1
 
     private static int isRegistrationComplete;
 
@@ -88,9 +88,19 @@ public static class NetworkObjectManager {
 
         // Assert
         if (Debugger.fatalIf(
-            idCounter == uint.MaxValue,
+            idCounter == byte.MaxValue,
             ErrorCodes.NETWORK_ERROR_UNABLE_REGISTER_NETWORKABLE,
-            pMessage:"Networkable ID counter exhausted. This is not user error instead there are too many Networkables registered for a uint to handle..."
+            pMessage:"Networkable ID counter exhausted. This is not user error instead there are too many Networkables registered for a byte to handle..."
+        )) {
+            return false;
+        }
+
+        int sizeOfNetworkable = Unsafe.SizeOf<T>();
+
+        if (Debugger.fatalIf(
+            sizeOfNetworkable > NetworkConstants.MESSAGE_PAYLOAD_SIZE,
+            ErrorCodes.NETWORK_ERROR_UNABLE_REGISTER_NETWORKABLE,
+            $"Networkable is too big must be at most {NetworkConstants.MESSAGE_PAYLOAD_SIZE}. Current size: {sizeOfNetworkable}"
         )) {
             return false;
         }
@@ -119,24 +129,24 @@ public static class NetworkObjectManager {
         return true;
     }
 
-    public static Type getNetworkableType(uint pId) {
+    public static Type getNetworkableType(byte pId) {
         if (!isNetworkableIdValid(pId)) { return null; }
 
         return networkables[pId];
     }
 
-    public static uint getNetworkableId(Type pType) {
+    public static byte getNetworkableId(Type pType) {
         if (pType == null) return ALWAYS_INVALID_ID;
 
         PropertyInfo member = pType.GetProperty(nameof(INetworkable.__networkableId), BindingFlags.Public | BindingFlags.Static);
-        return (uint) (member?.GetValue(null) ?? ALWAYS_INVALID_ID);
+        return (byte) (member?.GetValue(null) ?? ALWAYS_INVALID_ID);
     }
 
-    public static uint getNetworkableId<T>() where T : struct, INetworkable {
+    public static byte getNetworkableId<T>() where T : struct, INetworkable {
         return T.__networkableId;
     }
 
-    public static bool isNetworkableIdValid(uint pId) {
+    public static bool isNetworkableIdValid(byte pId) {
         return pId != ALWAYS_INVALID_ID && networkables.ContainsKey(pId);
     }
     
@@ -147,14 +157,17 @@ public static class NetworkObjectManager {
         StringBuilder builder = new StringBuilder();
 
         //                                         vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv Order by id
-        foreach (KeyValuePair<uint, Type> entry in networkables.OrderBy(p => p.Key)) {
+        foreach (KeyValuePair<byte, Type> entry in networkables.OrderBy(p => p.Key)) {
 
-            uint id = entry.Key;
+            byte id = entry.Key;
             Type type = entry.Value;
 
             builder.Append(id);
+            builder.Append(',');
             builder.Append(type.FullName);
+            builder.Append(',');
             builder.Append(Marshal.SizeOf(type));
+            builder.Append(';');
         }
 
         byte[] hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));

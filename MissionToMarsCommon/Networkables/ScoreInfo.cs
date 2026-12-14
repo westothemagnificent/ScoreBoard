@@ -5,7 +5,7 @@ namespace MissionToMarsCommon;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public struct ScoreInfo : INetworkable {
-    public static uint __networkableId { get; set; }
+    public static byte __networkableId { get; set; }
 
     // vars
 
