@@ -15,16 +15,16 @@ public struct MatchInfo : INetworkable {
     public AllTeams team1Playing;
     public AllTeams team2Playing;
 
-    public bool matchActive;
+    public bool isMatchActive;
 
     public MatchInfo(
         AllTeams pTeam1Playing,
         AllTeams pTeam2Playing,
-        bool pMatchActive
+        bool pIsMatchActive
     ) {
         team1Playing = pTeam1Playing;
         team2Playing = pTeam2Playing;
-        matchActive = pMatchActive;
+        isMatchActive = pIsMatchActive;
     }
 
     // functions

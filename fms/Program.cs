@@ -10,32 +10,21 @@ public class FMSMain {
     public static NetworkConnection TB1 {get; private set;}
     public static NetworkConnection TB2 {get; private set;}
     
-    public static bool allDevicesConnected => JSD.connected && TB1.connected && TB2.connected;
+    public static bool areAllDevicesConnected => JSD.isConnected && TB1.isConnected && TB2.isConnected;
 
     public static CancellationToken matchToken => matchCts.Token;
-    public static bool matchActive => !matchCts.IsCancellationRequested;
+    public static bool isMatchActive => !matchCts.IsCancellationRequested;
 
-    public static AllTeams team1Playing {
-        get;
+    public static AllTeams team1Playing { get; private set; }
+    public static AllTeams team2Playing { get; private set; }
 
-        private set {
-            field = settterTeam1Playing(value);
-        }
-    }
-
-    public static AllTeams team2Playing {
-        get;
-
-        private set {
-            field = settterTeam2Playing(value);
-        }
-    }
-
-    public static TeamControl team1;
-    public static TeamControl team2;
+    public static TeamControl _team1 => team1;
+    public static TeamControl _team2 => team1;
 
     //public static Task matchTask;
     
+    private static TeamControl team1;
+    private static TeamControl team2;
     private static CancellationTokenSource matchCts = new CancellationTokenSource();
 
     // entry point
@@ -101,9 +90,12 @@ public class FMSMain {
     // api
 
     public static void startMatch(AllTeams pTeam1Playing, AllTeams pTeam2Playing) {
-        if (matchActive) { return; }
+        if (isMatchActive) {
+            Debugger.print("There is already a ongoing match", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
 
-        if (!allDevicesConnected) {
+        if (!areAllDevicesConnected) {
             Debugger.print("Wait for all devices to connect before starting match", pErrorLevel:Debugger.ErrorLevel.WARNING);
             return;
         }
@@ -114,6 +106,9 @@ public class FMSMain {
         Debugger.print("Starting match...");
         Debugger.print($"Team 1: {pTeam1Playing}");
         Debugger.print($"Team 2: {pTeam2Playing}");
+
+        team1.setOverrideScore(0);
+        team2.setOverrideScore(0);
 
         // Reset cts
         matchCts.Cancel();
@@ -138,7 +133,10 @@ public class FMSMain {
     }
 
     public static void stopMatch() {
-        if (!matchActive) { return; }
+        if (!isMatchActive) {
+            Debugger.print("No match to stop", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
 
         Debugger.print("Stopping match...");
         matchCts.Cancel();
@@ -155,11 +153,11 @@ public class FMSMain {
         team1.stopTimer();
         team2.stopTimer();
 
-        Debugger.printBanner("Match stopped");
+        Debugger.printFancyBanner("Match stopped");
     }
     
     
-    public static void setTeamPlaying(TeamSide pSide, AllTeams pTeamPlaying) {
+    public static void _setTeamPlaying(TeamSide pSide, AllTeams pTeamPlaying) {
         switch (pSide) {
             case TeamSide.TEAM_1:
                 team1Playing = pTeamPlaying;
@@ -181,13 +179,13 @@ public class FMSMain {
         return AllTeams.MERCURY;
     }
 
-    public static void setTeamScore(TeamSide pSide, int pScore) {
+    public static void _setTeamScoreOverride(TeamSide pSide, int pScore) {
         switch (pSide) {
             case TeamSide.TEAM_1:
-                team1.score = pScore;
+                team1.setOverrideScore(pScore);
                 break;
             case TeamSide.TEAM_2:
-                team2.score = pScore;
+                team2.setOverrideScore(pScore);
                 break;
         }
     }
@@ -195,25 +193,50 @@ public class FMSMain {
     public static int getTeamScore(TeamSide pSide) {
         switch (pSide) {
             case TeamSide.TEAM_1:
-                return team1.score;
+                return team1.getScore();
             case TeamSide.TEAM_2:
-                return team2.score;
+                return team2.getScore();
         }
 
         return 0;
     }
+
+    public static void _startTeamTimer(TeamSide pSide) {
+        switch (pSide) {
+            case TeamSide.TEAM_1:
+                team1.startTimer();
+                break;
+            case TeamSide.TEAM_2:
+                team2.startTimer();
+                break;
+        }
+    }
+
+    public static void _stopTeamTimer(TeamSide pSide) {
+        switch (pSide) {
+            case TeamSide.TEAM_1:
+                team1.stopTimer();
+                break;
+            case TeamSide.TEAM_2:
+                team2.stopTimer();
+                break;
+        }
+    }
     
+    public static TimeSpan getTeamCurrentTime(TeamSide pSide) {
+        switch (pSide) {
+            case TeamSide.TEAM_1:
+                return team1.time;
+            case TeamSide.TEAM_2:
+                return team2.time;
+        }
+
+        return TimeSpan.Zero;
+    }
+
     // functions
 
     // setters
-
-    private static AllTeams settterTeam1Playing(AllTeams pValue) {
-        return pValue;
-    }
-
-    private static AllTeams settterTeam2Playing(AllTeams pValue) {
-        return pValue;
-    }
 
     // private static async Task handleMatch(CancellationToken pToken) {
     //     Debugger.print("Match task started");

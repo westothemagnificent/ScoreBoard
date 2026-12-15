@@ -8,11 +8,13 @@ public static partial class Debugger {
     public static Action<string> outputLineFunction = Console.WriteLine;
     public static Action<string> errorOutputLineFunction = Console.Error.WriteLine;
     public static Action<ushort> quitFunction = (ushort code) => Environment.Exit(code);
-    
+
+
+    // make sure default value are updated with the default verbosity output on setVerbosity
     private static ShowErrorLevels displayErrorLevel = ShowErrorLevels.ALL;
 
-	private static ShowErrorLevels callerInfoSimple = ShowErrorLevels.NONE;
-	private static ShowErrorLevels callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
+	private static ShowErrorLevels callerInfoSimple = ShowErrorLevels.WARNING;
+	private static ShowErrorLevels callerInfoAll = ShowErrorLevels.ERRORS;
 
 	private static Verbosity verbosity = Verbosity.NORMAL_DEBUG;
     
@@ -49,8 +51,8 @@ public static partial class Debugger {
             case Verbosity.NORMAL_DEBUG:
                 displayErrorLevel = ShowErrorLevels.ALL;
                 
-                callerInfoSimple = ShowErrorLevels.NONE;
-                callerInfoAll = ShowErrorLevels.HIGH_PRIORITY_ONLY;
+                callerInfoSimple = ShowErrorLevels.WARNING;
+                callerInfoAll = ShowErrorLevels.ERRORS;
                 break;
             
             case Verbosity.ALL:
@@ -338,7 +340,7 @@ public static partial class Debugger {
 		string pFilePath,
 		int pLineNumber
 	) {
-        if (pCallerInfoMode != CallerInfoMode.NONE || pErrorLevel == ErrorLevel.NONE) { return pMessage; }
+        if (pCallerInfoMode == CallerInfoMode.NONE || pErrorLevel == ErrorLevel.NONE) { return pMessage; }
 
         if (pCallerInfoMode == CallerInfoMode.SIMPLE || callerInfoSimple.shouldShow(pErrorLevel)) {
             return $"[{pMethodName}@{Path.GetFileName(pFilePath)}:{pLineNumber}] {pMessage}";
@@ -347,7 +349,7 @@ public static partial class Debugger {
             // FIXME: Remove our internal calls from stack trace
             System.Diagnostics.StackTrace stackTrace = new(true);
 
-            return $"{pMessage} Stack Trace: {Environment.NewLine} {stackTrace.ToString()}";
+            return $"{pMessage} {Environment.NewLine} Stack Trace: {Environment.NewLine} {stackTrace.ToString()}";
         }
 
 		return pMessage;
@@ -375,6 +377,10 @@ public static partial class Debugger {
         public readonly static ShowErrorLevels NONE = new ShowErrorLevels(false, false, false, false, false, false, false);
 
 		public readonly static ShowErrorLevels HIGH_PRIORITY_ONLY = new ShowErrorLevels(false, false, false, false, true, true, true);
+
+        public readonly static ShowErrorLevels WARNING = new ShowErrorLevels(false, false, false, false, true, false, false);
+
+        public readonly static ShowErrorLevels ERRORS = new ShowErrorLevels(false, false, false, false, false, true, true);
 
         public readonly static ShowErrorLevels NORMAL = new ShowErrorLevels(false, true, true, true, true, true, true);
 

@@ -12,7 +12,7 @@ internal static class CommonForGodotInitializer {
         Debugger.errorOutputLineFunction = GD.PushError;
         Debugger.quitFunction = (ushort errorCode) => (Engine.GetMainLoop() as SceneTree)?.Quit(errorCode);
 
-#if DEBUG
+#if STANDALONE
         DotNetEnv.Env.TraversePath().Load(path: "debug.env");
 #else
         DotNetEnv.Env.TraversePath().Load(path: "app.env");

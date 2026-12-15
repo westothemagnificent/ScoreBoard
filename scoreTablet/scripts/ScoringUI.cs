@@ -4,7 +4,6 @@ using ScoreBroad;
 using ScoreingTablet;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 public partial class ScoringUI : Control {
 
@@ -13,15 +12,7 @@ public partial class ScoringUI : Control {
     [Export] public int score {
         get;
 
-        set {
-            int newScore = Math.Max(value, 0);
-
-            if (newScore == score) { return; }
-
-            field = newScore;
-            
-            updateFMSScore();
-        }
+        set => field = Math.Max(value, 0);
     }
 
     [Export] public string timerElapsedTimeExportedString {
@@ -34,10 +25,15 @@ public partial class ScoringUI : Control {
 
     // vars
 
-    private System.Diagnostics.Stopwatch timer = new System.Diagnostics.Stopwatch();
+    public TimeSpan timerElapsedTime => timer.Elapsed + netOffset;
+    public string timerElapsedTimeString => $"{timerElapsedTime.Minutes:D2}:{timerElapsedTime.Seconds:D2}";
 
-    private TimeSpan timerElapsedTime => timer.Elapsed;
-    private string timerElapsedTimeString => $"{timerElapsedTime.Minutes:D2}:{timerElapsedTime.Seconds:D2}";
+
+    // NOTE: Do not use timer.Elapsed as it does not include an offset for the network use timerElapsedTime instead
+    private System.Diagnostics.Stopwatch timer = new();
+    private TimeSpan netOffset = TimeSpan.Zero;
+
+    // nodes
 
     private Label scoreLabel;
     private Label timeLabel;
@@ -54,34 +50,6 @@ public partial class ScoringUI : Control {
         tabletIdLabel = GetNode<Label>("%tabletId");
         myTeamPlayingLabel = GetNode<Label>("%teamPlaying");
 
-        setupEvents();
-
-        // rest of init
-
-        tabletIdLabel.Text = Main.isTB1 ? "TB1" : "TB2";
-    }
-
-    public override void _Process(double delta) {
-        scoreLabel.Text = $"Score: {score}";
-        timeLabel.Text = $"Time: {timerElapsedTimeString}";
-
-        foreach (ScoreButton button in scoreButtons) {
-            button.Disabled = !Main.matchActive;
-        }
-
-        myTeamPlayingLabel.Text = Main.myTeamPlaying.ToString();
-    }
-
-    // functions
-
-    private void setupEvents() {
-        // network
-
-        Main.FMS.whenConnectionRestored(() => updateFMSScore());
-
-        // Main.FMS.whenMessage("startTime", (MessageContext context) => startTimer());
-        // Main.FMS.whenMessage("stopTime", (MessageContext context) => stopTimer());
-
         // UI
         foreach (ScoreButton button in scoreButtonGroup.GetButtons()) {
             scoreButtons.Add(button);
@@ -90,38 +58,104 @@ public partial class ScoringUI : Control {
             // Disable until match
             button.Disabled = true;
         }
+
+        tabletIdLabel.Text = Main.isTB1 ? "TB1" : "TB2";
+        
+        netSetupEvents();
     }
+
+    public override void _Process(double delta) {
+        scoreLabel.Text = $"Score: {score}";
+        timeLabel.Text = $"Time: {timerElapsedTimeString}";
+
+        foreach (ScoreButton button in scoreButtons) {
+            button.Disabled = !Main.isMatchActive;
+        }
+
+        myTeamPlayingLabel.Text = Main.myTeamPlaying.ToString();
+    }
+
+    // functions
 
     private void scoreButtonPressed(ScoreButton button) {
         score += button.scoreModifier;
+        netSendScore();
     }
     
-    private void startTimer() {
+    private void startLocalTimer() {
         timer.Restart();
+
+        Debugger.print("Timer started");
     }
 
-    private void stopTimer() {
+    private void stopLocalTimer() {
         timer.Stop();
+
+        Debugger.print("Timer stopped");
     }
 
-    // fms messaging
+    // networking
 
-    public int setScore(int value) {
-        int newScore = Math.Max(value, 0);
+    private void netSetupEvents() {
+        Main.FMS.whenConnectionRestored(() => netSendScore());
 
-        if (newScore == score) { return score; }
+        Main.FMS.whenMessagePublish("scoreReplace", (MessageContext context) => netScoreOverride(context));
 
-        updateFMSScore();
-
-        return newScore;
+        Main.FMS.whenMessage("startTime", MessageFlags.NONE, (MessageContext context) => netStartLocalTimer(context));
+        Main.FMS.whenMessage("stopTime",  MessageFlags.NONE, (MessageContext context) => netStopLocalTimer(context));
+        Main.FMS.whenGetResponse("syncTime", (MessageContext context) => netSyncLocalTimer(context));
     }
 
-    public void updateFMSScore() {
-        Message message = Message.createGetAndPublish(
+    private void netSendScore() {
+        if (!Main.isMatchActive) { return; }
+
+        Message message = Message.createPublish(
             "score",
             new ScoreInfo(score)
         );
 
         Main.FMS.message(message);
+    }
+
+    private void netScoreOverride(MessageContext context) {
+        // FMS Score overrides happen when there is no match running
+        if (Main.isMatchActive) { return; }
+
+        if (context.message.getPayload<ScoreInfo>() is not ScoreInfo scoreInfo) { return; }
+
+        score = scoreInfo.score;
+    }
+
+    private System.Diagnostics.Stopwatch _netSyncTimer = new();
+
+    private void netStartLocalTimer(MessageContext context) {
+        if (!Main.isMatchActive) { return; }
+
+        startLocalTimer();
+
+        Message message = Message.createGet("syncTime");
+
+        netOffset = TimeSpan.Zero;
+        _netSyncTimer.Restart();
+        context.thisConnection.message(message);
+    }
+
+    private void netSyncLocalTimer(MessageContext context) {
+        if (!Main.isMatchActive || !timer.IsRunning) { return; }
+
+        if (context.message.getPayload<TimeInfo>() is not TimeInfo timeInfo) { return; }
+
+        // stop as soon as possible
+        _netSyncTimer.Stop();
+
+        TimeSpan delay = _netSyncTimer.Elapsed;
+
+        netOffset = timeInfo.time + delay / 2 - timer.Elapsed;
+
+        Debugger.print($"Synced time. Local time: {timerElapsedTime}.");
+    }
+
+    private void netStopLocalTimer(MessageContext context) {
+        stopLocalTimer();
     }
 }

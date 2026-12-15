@@ -11,24 +11,22 @@ namespace ScoreBroad;
 internal static class CommonForGodotInitializer {
 
     [ModuleInitializer]
-    internal static void Initialize()
-    {
+    internal static void Initialize() {
         Debugger.outputLineFunction = GD.Print;
         Debugger.errorOutputLineFunction = GD.PushError;
         Debugger.quitFunction = (ushort errorCode) => (Engine.GetMainLoop() as SceneTree)?.Quit(errorCode);
 
 #if GODOT_ANDROID
-        string envPath = "/sdcard/Android/data/com.example.scoretablet/files/app.env";
+        string envPath = "/storage/emulated/0/Android/data/com.missiontomars.scoringtablet/files/";
 
-        if (File.Exists(envPath)) {
-            DotNetEnv.Env.Load(envPath);
-        }
-        else {
-            Console.Error.WriteLine($"[ModuleInitializer] app.env not found at: {envPath}");
-        }
+        #if STANDALONE
+                DotNetEnv.Env.TraversePath().Load(path: envPath+"debug.env");
+        #else
+                DotNetEnv.Env.TraversePath().Load(path: envPath+"app.env");
+        #endif
 #else
 
-#if DEBUG
+#if STANDALONE
         DotNetEnv.Env.TraversePath().Load(path: "debug.env");
 #else
         DotNetEnv.Env.TraversePath().Load(path: "app.env");

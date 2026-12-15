@@ -1,3 +1,4 @@
+using System.IO;
 using System.Threading;
 using Godot;
 using MissionToMarsCommon;
@@ -13,7 +14,7 @@ public partial class Main : Control {
     
     public static NetworkConnection FMS {get; private set;}
     public static AllTeams myTeamPlaying = AllTeams.MERCURY;
-    public static bool matchActive => !matchCts.IsCancellationRequested;
+    public static bool isMatchActive => !matchCts.IsCancellationRequested;
 
     public static CancellationToken matchToken => matchCts.Token;
     
@@ -29,6 +30,10 @@ public partial class Main : Control {
         if (Debugger.fatalIf(args.Length == 0, ErrorCodes.ERROR_GENERIC)) {
             return;
         }
+
+#if GODOT_ANDROID
+        isTB1 = File.Exists("/storage/emulated/0/Android/data/com.missiontomars.scoringtablet/files/isTB1FlagFile.txt");
+#else
 
         bool givenTBArg = false;
         foreach (string arg in args) {
@@ -51,8 +56,10 @@ public partial class Main : Control {
             return;
         }
 
-        Debugger.print($"Starting as: {(isTB1 ? "TB1" : "TB2")}");
 
+#endif
+
+        Debugger.print($"Starting as: {(isTB1 ? "TB1" : "TB2")}");
 
 #if DEBUG
         Window window = GetWindow();
@@ -75,11 +82,20 @@ public partial class Main : Control {
         // Cancel cts no match yet
         matchCts.Cancel();
 
-        setupEvents();
+        netSetupEvents();
+
         FMS.start();
     }
 
-    private void setupEvents() {
+    public override async void _ExitTree() {
+        await FMS.DisposeAsync();
+    }
+
+    // functions
+
+    // networking
+
+    private void netSetupEvents() {
         // network
 
         FMS.whenConnected(
@@ -95,24 +111,18 @@ public partial class Main : Control {
 
         FMS.whenConnectionLost(() => { matchCts.Cancel(); });
 
-        FMS.whenMessagePublish("matchInfo", (MessageContext context) => updateMatchInfo(context));
+        FMS.whenMessagePublish("matchInfo", (MessageContext context) => netUpdateMatchInfo(context));
     }
 
-    public override async void _ExitTree() {
-        await FMS.DisposeAsync();
-    }
-
-    // functions
-
-    private void updateMatchInfo(MessageContext context) {
+    private void netUpdateMatchInfo(MessageContext context) {
         if (context.message.getPayload<MatchInfo>() is not MatchInfo matchInfo) { return; }
 
-        if (matchInfo.matchActive && matchCts.IsCancellationRequested) {
+        if (matchInfo.isMatchActive && matchCts.IsCancellationRequested) {
             matchCts.Cancel();
             matchCts.Dispose();
             matchCts = new CancellationTokenSource();
         }
-        else if (!matchInfo.matchActive && !matchCts.IsCancellationRequested) {
+        else if (!matchInfo.isMatchActive && !matchCts.IsCancellationRequested) {
             matchCts.Cancel();
         }
 

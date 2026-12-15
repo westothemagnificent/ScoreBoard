@@ -138,9 +138,17 @@ public static class CommandInputHandler {
         
         string[] args = input.Split(" ", StringSplitOptions.RemoveEmptyEntries);
 
-        Parser.Default.ParseArguments<ExitProgramCommand, MatchCommand>(args).MapResult(
+        Parser.Default.ParseArguments
+        <
+            ExitProgramCommand,
+            MatchCommand,
+            ScoreCommand,
+            GetTimeCommand
+        >(args).MapResult(
             (ExitProgramCommand cmd) => ExitProgramCommand.run(cmd),
             (MatchCommand cmd) => MatchCommand.run(cmd),
+            (ScoreCommand cmd) => ScoreCommand.run(cmd),
+            (GetTimeCommand cmd) => GetTimeCommand.run(cmd),
             (IEnumerable<Error> errs) => {
                 handleParseError(errs);
                 return 1;

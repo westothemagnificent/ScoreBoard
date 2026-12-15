@@ -14,7 +14,7 @@ public class NetworkConnection : IAsyncDisposable {
     public int localPort {get; private set;}
     public NetworkConnectionRole role {get; private set;}
 
-    public bool connected => tcpClient?.Connected ?? false;
+    public bool isConnected => tcpClient?.Connected ?? false;
 
     public Task clientTask {get; private set;}
 
@@ -275,7 +275,7 @@ public class NetworkConnection : IAsyncDisposable {
 
         while (!pLifetimeToken.IsCancellationRequested) {
 
-            if (connected) {
+            if (isConnected) {
 
                 using CancellationTokenSource connectionCts = CancellationTokenSource.CreateLinkedTokenSource(pLifetimeToken);
 
@@ -378,7 +378,7 @@ public class NetworkConnection : IAsyncDisposable {
             tcpClient = newClient;
 
             if (!firstConnectionFlag) {
-                if (connected) {
+                if (isConnected) {
                     connectionRestoredEvent?.Invoke();
 
                     Debugger.print($"Connection restored! ({ipEndPoint})", pErrorLevel:Debugger.ErrorLevel.GOOD);
@@ -390,7 +390,7 @@ public class NetworkConnection : IAsyncDisposable {
                 }
             }
 
-            if (!connected) {
+            if (!isConnected) {
                 // Retry again in 2 seconds
                 await Task.Delay(2000, pLifetimeToken);
             }
@@ -475,7 +475,8 @@ public class NetworkConnection : IAsyncDisposable {
             
             lock (whenMessageEvents) {
                 if (!whenMessageEvents.TryGetValue(candidate, out List<WhenMessageEvent> list)) {
-                    Debugger.print($"No subs :( for {candidate.name} {candidate.exactFlags}");
+                    Debugger.print($"No event processors for message: '{candidate.name}' with: '{candidate.exactFlags}' flags", pErrorLevel:Debugger.ErrorLevel.WARNING);
+                    Debugger.print("This can indicate an error in net code", pErrorLevel:Debugger.ErrorLevel.WARNING);
                     continue;
                 }
 

@@ -40,19 +40,19 @@ public static class ErrorCodes {
     public const ushort ENV_LOAD_FAILED = 68;
 }
 
-public enum TeamSide {
+public enum TeamSide : byte {
     TEAM_1,
     TEAM_2
 }
 
-public enum AllTeams {
+public enum AllTeams : byte {
     MERCURY,
     VENUS,
     JUPITER,
     SATURN
 }
 
-public enum MessageFlags : byte {
+[Flags] public enum MessageFlags : byte {
     GET = 1 << 0,
     PUBLISH = 1 << 1,
     RESPONSE = 1 << 2,

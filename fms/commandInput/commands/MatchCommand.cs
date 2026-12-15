@@ -30,6 +30,7 @@ public partial class MatchCommand {
                 else {
                     Debugger.print("Invalid match action defaulting to stop for safety...", pErrorLevel:Debugger.ErrorLevel.WARNING);
                     FMSMain.stopMatch();
+                    return 1;
                 }
                 
                 break;
@@ -41,7 +42,7 @@ public partial class MatchCommand {
             default:
                 Debugger.print("Invalid match action defaulting to stop for safety...", pErrorLevel:Debugger.ErrorLevel.WARNING);
                 FMSMain.stopMatch();
-                break;
+                return 1;
         }
 
         return 0;

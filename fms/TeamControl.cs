@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MissionToMarsCommon;
 
 namespace FMS;
@@ -6,16 +7,12 @@ public class TeamControl {
 
     // vars
 
-    public int score {
-        get;
-
-        set => field = settterScore(value);
-    }
-
     public TimeSpan time => timer.Elapsed;
 
     public string timeString => $"{time.Minutes:D2}:{time.Seconds:D2}";
 
+
+    private int score = 0;
 
     private readonly System.Diagnostics.Stopwatch timer = new();
     
@@ -32,17 +29,86 @@ public class TeamControl {
         display = pDisplay;
         tablet = pTablet;
 
-        display.whenMessageGet("syncTime", syncTimerResponder);
-        tablet.whenMessageGet("syncTime", syncTimerResponder);
-
-        tablet.whenMessageGetAndPublish("score", tabletSetScore);
+        netSetupEvents();
     }
 
     // api
 
-    public void startTimer() {
-        timer.Restart();
+    public void setOverrideScore(int pValue) {
+        if (FMSMain.isMatchActive) {
+            Debugger.print("You can not override a score while a match is ongoing", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
+        
+        score = Math.Max(pValue, 0);
 
+        netSendScoreToDisplay();
+        netSendScoreTabletOverride();
+
+        Debugger.print($"{side} score updated to {score} by FMS override");
+    }
+
+    public int getScore() {
+        return score;
+    }
+
+    public void startTimer() {
+        startLocalTimer();
+        netStartTimer();
+    }
+
+    public void stopTimer() {
+        stopLocalTimer();
+        netStopTimer();
+    }
+
+    // functions
+
+    private void startLocalTimer() => timer.Restart();
+    private void stopLocalTimer() => timer.Stop();
+
+    // networking
+
+    private void netSetupEvents() {
+        display.whenMessageGet("syncTime", netSyncTimerResponder);
+        tablet.whenMessageGet("syncTime", netSyncTimerResponder);
+
+        tablet.whenMessagePublish("score", netUpdateLocalScore);
+    }
+
+    private void netSendScoreToDisplay() {
+        Message messageDisplay = Message.createPublish(
+            "score",
+            new ScoreInfo(score)
+        );
+        
+        display.message(messageDisplay);
+    }
+
+    private void netSendScoreTabletOverride() {
+        Message messageTablet = Message.createPublish(
+            "scoreReplace",
+            new ScoreInfo(score)
+        );
+
+        tablet.message(messageTablet);
+    }
+
+    private void netUpdateLocalScore(MessageContext context) {
+        if (!FMSMain.isMatchActive) { return; }
+
+        if (context.message.getPayload<ScoreInfo>() is not ScoreInfo scoreInfo) { return; }
+
+        if (scoreInfo.score == score) { return; }
+
+        score = scoreInfo.score;
+
+        netSendScoreToDisplay();
+        
+        Debugger.print($"{side} updated score to {score}");
+    }
+
+    private void netStartTimer() {
         Message message = Message.create(
             "startTime",
             MessageFlags.NONE
@@ -54,9 +120,7 @@ public class TeamControl {
         Debugger.print($"{side} timer started");
     }
 
-    public void stopTimer() {
-        timer.Stop();
-
+    private void netStopTimer() {
         Message message = Message.create(
             "stopTime",
             MessageFlags.NONE
@@ -65,43 +129,10 @@ public class TeamControl {
         tablet.message(message);
         display.message(message);
 
-        Debugger.print($"{side} timer stop");
+        Debugger.print($"{side} timer stopped. Local time is: {time}.");
     }
 
-    // functions
-
-    private int settterScore(int pValue) {
-        int newScore = Math.Max(pValue, 0);
-
-        Message messageTablet = Message.createGetAndPublishResponse(
-            "score",
-            new ScoreInfo(newScore)
-        );
-
-        Message messageDisplay = Message.createPublish(
-            "score",
-            new ScoreInfo(newScore)
-        );
-        
-        tablet.message(messageTablet);
-        display.message(messageDisplay);
-
-        Debugger.print($"{side} score updated to {newScore}");
-
-        return newScore;
-    }
-
-    private void tabletSetScore(MessageContext context) {
-        if (!FMSMain.matchActive) { return; }
-
-        if (context.message.getPayload<ScoreInfo>() is not ScoreInfo scoreInfo) { return; }
-
-        if (scoreInfo.score == score) { return; }
-
-        score = scoreInfo.score;
-    }
-
-    private void syncTimerResponder(MessageContext context) {
+    private void netSyncTimerResponder(MessageContext context) {
         Message message = Message.createResponse(
             context.message,
             new TimeInfo(time)
@@ -109,6 +140,6 @@ public class TeamControl {
 
         context.thisConnection.message(message);
 
-        Debugger.print($"{side} responded to timer sync request");
+        Debugger.print($"FMS responded to timer sync request for {side}. Local time is: {time}.");
     }
 }
