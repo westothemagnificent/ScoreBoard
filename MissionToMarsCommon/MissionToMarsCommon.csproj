@@ -7,13 +7,7 @@
     <EnablePreviewFeatures>true</EnablePreviewFeatures>
     <LangVersion>preview</LangVersion>
 
-    <!-- Standalone mode required no other devices -->
-    <!-- <DefineConstants>$(DefineConstants);STANDALONE</DefineConstants> -->
   </PropertyGroup>
-
-  <PropertyGroup Condition="'$(UseCustomInit)' == 'true'">
-        <DefineConstants>$(DefineConstants);USE_CUSTOM_INIT</DefineConstants>
-    </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="DotNetEnv" Version="3.2.0" />

@@ -1,3 +1,10 @@
 {
-  "dotnet.defaultSolution": "disabled"
+  "dotnet.defaultSolution": "disabled",
+
+  "[csharp]": {
+      "editor.formatOnType": false,
+      "editor.formatOnSave": false,
+      "editor.formatOnPaste": false
+  }
+
 }

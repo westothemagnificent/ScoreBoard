@@ -8,29 +8,35 @@ public static class NetworkConstants {
     public const int MESSAGE_SIZE = 256;
     public const int MESSAGE_PAYLOAD_SIZE = 232;
 
-    public static readonly IPAddress FMS_IP =
+    public static IPAddress FMS_IP =>
         IPAddress.TryParse(Environment.GetEnvironmentVariable("FMS_IP"), out IPAddress v) ? v : null;
-    public static readonly int FMS_PORT_JSD =
+    public static  int FMS_PORT_JSD =>
         int.TryParse(Environment.GetEnvironmentVariable("FMS_PORT_JSD"), out int v) ? v : -1;
-    public static readonly int FMS_PORT_TB1 =
+    public static int FMS_PORT_TB1 =>
         int.TryParse(Environment.GetEnvironmentVariable("FMS_PORT_TB1"), out int v) ? v : -1;
-    public static readonly int FMS_PORT_TB2 =
+    public static int FMS_PORT_TB2 =>
         int.TryParse(Environment.GetEnvironmentVariable("FMS_PORT_TB2"), out int v) ? v : -1;
     
-    public static readonly IPAddress JSD_IP =
+    public static IPAddress JSD_IP =>
         IPAddress.TryParse(Environment.GetEnvironmentVariable("JSD_IP"), out IPAddress v) ? v : null;
-    public static readonly int JSD_PORT =
+    public static int JSD_PORT =>
         int.TryParse(Environment.GetEnvironmentVariable("JSD_PORT"), out int v) ? v : -1;
     
-    public static readonly IPAddress TB1_IP =
+    public static IPAddress TB1_IP =>
         IPAddress.TryParse(Environment.GetEnvironmentVariable("TB1_IP"), out IPAddress v) ? v : null;
-    public static readonly int TB1_PORT =
+    public static int TB1_PORT =>
         int.TryParse(Environment.GetEnvironmentVariable("TB1_PORT"), out int v) ? v : -1;
     
-    public static readonly IPAddress TB2_IP =
+    public static IPAddress TB2_IP =>
         IPAddress.TryParse(Environment.GetEnvironmentVariable("TB2_IP"), out IPAddress v) ? v : null;
-    public static readonly int TB2_PORT =
+    public static int TB2_PORT =>
         int.TryParse(Environment.GetEnvironmentVariable("TB2_PORT"), out int v) ? v : -1;
+
+    
+    // HACK: This defines which .env file to use
+    // Standalone mode requieres no other devices
+    // If standalone mode is true 'debug.env' will be loaded otherwise 'app.env' will be loaded
+    public static readonly bool STANDALONE_MODE = true;
 }
 
 public static class ErrorCodes {

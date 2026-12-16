@@ -69,7 +69,6 @@ public partial class Main : Control {
 
 #endif
 
-        // We block so that there is a valid NetworkConnection always available
         FMS = NetworkConnection.connectTo(
             NetworkConstants.FMS_IP,
             isTB1 ? NetworkConstants.FMS_PORT_TB1 : NetworkConstants.FMS_PORT_TB2,
@@ -93,6 +92,36 @@ public partial class Main : Control {
 
     // functions
 
+    private void startLocalMatch(AllTeams pTeam1Playing, AllTeams pTeam2Playing) { 
+        if (isMatchActive) {
+            Debugger.print("There is already a ongoing match", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
+
+        myTeamPlaying = isTB1 ? pTeam1Playing : pTeam2Playing;
+
+        Debugger.print("Match starting...");
+
+        matchCts.Cancel();
+        matchCts.Dispose();
+        matchCts = new CancellationTokenSource();
+
+        Debugger.printFancyBanner($"Match started: {pTeam1Playing} VS {pTeam2Playing}");
+    }
+    
+    private void stopLocalMatch() {
+        if (!isMatchActive) {
+            Debugger.print("No match to stop", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
+
+        Debugger.print("Match stopping...");
+
+        matchCts.Cancel();
+
+        Debugger.printFancyBanner("Match stopped");
+    }
+
     // networking
 
     private void netSetupEvents() {
@@ -109,7 +138,7 @@ public partial class Main : Control {
         }
         );
 
-        FMS.whenConnectionLost(() => { matchCts.Cancel(); });
+        FMS.whenConnectionLost(() => { stopLocalMatch(); });
 
         FMS.whenMessagePublish("matchInfo", (MessageContext context) => netUpdateMatchInfo(context));
     }
@@ -118,14 +147,10 @@ public partial class Main : Control {
         if (context.message.getPayload<MatchInfo>() is not MatchInfo matchInfo) { return; }
 
         if (matchInfo.isMatchActive && matchCts.IsCancellationRequested) {
-            matchCts.Cancel();
-            matchCts.Dispose();
-            matchCts = new CancellationTokenSource();
+            startLocalMatch(matchInfo.team1Playing, matchInfo.team2Playing);
         }
         else if (!matchInfo.isMatchActive && !matchCts.IsCancellationRequested) {
-            matchCts.Cancel();
+            stopLocalMatch();
         }
-
-        myTeamPlaying = isTB1 ? matchInfo.team1Playing : matchInfo.team2Playing;
     }
 }

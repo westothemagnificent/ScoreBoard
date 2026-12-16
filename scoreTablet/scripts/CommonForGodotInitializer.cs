@@ -19,18 +19,22 @@ internal static class CommonForGodotInitializer {
 #if GODOT_ANDROID
         string envPath = "/storage/emulated/0/Android/data/com.missiontomars.scoringtablet/files/";
 
-        #if STANDALONE
-                DotNetEnv.Env.TraversePath().Load(path: envPath+"debug.env");
-        #else
-                DotNetEnv.Env.TraversePath().Load(path: envPath+"app.env");
-        #endif
+        if (NetworkConstants.STANDALONE_MODE) {
+            Debugger.printError("Standalone mode! This should not be on for android builds!");
+            DotNetEnv.Env.TraversePath().Load(path: "debug.env");
+        }
+        else {
+            DotNetEnv.Env.TraversePath().Load(path: "app.env");
+        }
 #else
 
-#if STANDALONE
-        DotNetEnv.Env.TraversePath().Load(path: "debug.env");
-#else
-        DotNetEnv.Env.TraversePath().Load(path: "app.env");
-#endif
+        if (NetworkConstants.STANDALONE_MODE) {
+            Debugger.print("Standalone mode!");
+            DotNetEnv.Env.TraversePath().Load(path: "debug.env");
+        }
+        else {
+            DotNetEnv.Env.TraversePath().Load(path: "app.env");
+        }
 
 #endif
     }

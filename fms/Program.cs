@@ -1,4 +1,5 @@
 ﻿using MissionToMarsCommon;
+using System.Net;
 
 namespace FMS;
 
@@ -43,7 +44,6 @@ public class FMSMain {
 
         connectToDevices();
 
-        
         JSD.whenConnected((bool pFirstConnection) => {
             if (pFirstConnection ) {
                 Debugger.print("Hello, JSD");
