@@ -9,7 +9,7 @@ internal static class MissionToMarsCommonInitializer {
 
     [ModuleInitializer]
     internal static void Initialize() {
-#if STANDALONE
+#if DEBUG
         DotNetEnv.Env.TraversePath().Load(path: "debug.env");
 #else
         DotNetEnv.Env.TraversePath().Load(path: "app.env");

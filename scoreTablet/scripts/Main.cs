@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Threading;
 using Godot;
@@ -14,11 +15,14 @@ public partial class Main : Control {
     
     public static NetworkConnection FMS {get; private set;}
     public static AllTeams myTeamPlaying = AllTeams.MERCURY;
-    public static bool isMatchActive => !matchCts.IsCancellationRequested;
 
+    public static bool isMatchActive => !matchCts.IsCancellationRequested;
     public static CancellationToken matchToken => matchCts.Token;
     
     private static CancellationTokenSource matchCts = new CancellationTokenSource();
+
+    private static event MatchStartedEvent matchStartedEvent;
+    private static event MatchStoppedEvent matchStoppedEvent;
 
     // godot functions
 
@@ -89,13 +93,37 @@ public partial class Main : Control {
 
     public override async void _ExitTree() {
         await FMS.DisposeAsync();
+        FMS = null;
+        
+        matchCts.Dispose();
+        matchCts = null;
+        
+        matchStartedEvent = null;
+        matchStoppedEvent = null;
     }
+
+    public static void whenMatchStarted(MatchStartedEvent startedEvent) {
+        matchStartedEvent += startedEvent;
+    }
+
+    public static void whenMatchStopped(MatchStoppedEvent stoppedEvent) {
+        matchStoppedEvent += stoppedEvent;
+    }
+
+    public static void removeWhenMatchStarted(MatchStartedEvent startedEvent) {
+        matchStartedEvent -= startedEvent;
+    }
+
+    public static void removeWhenMatchStopped(MatchStoppedEvent stoppedEvent) {
+        matchStoppedEvent -= stoppedEvent;
+    }
+
 
     // functions
 
     // networking
 
-    private void netSetupEvents() {
+    private static void netSetupEvents() {
         // network
 
         FMS.whenConnected(
@@ -109,23 +137,56 @@ public partial class Main : Control {
         }
         );
 
-        FMS.whenConnectionLost(() => { matchCts.Cancel(); });
+        FMS.whenConnectionLost(() => matchCts.Cancel());
 
-        FMS.whenMessagePublish("matchInfo", (MessageContext context) => netUpdateMatchInfo(context));
+        FMS.whenMessagePublish("matchInfo", netUpdateMatchInfo);
     }
 
-    private void netUpdateMatchInfo(MessageContext context) {
+    private static void netUpdateMatchInfo(MessageContext context) {
         if (context.message.getPayload<MatchInfo>() is not MatchInfo matchInfo) { return; }
 
-        if (matchInfo.isMatchActive && matchCts.IsCancellationRequested) {
-            matchCts.Cancel();
-            matchCts.Dispose();
-            matchCts = new CancellationTokenSource();
+        if (matchInfo.isMatchActive) {
+            startMatch(matchInfo.team1Playing, matchInfo.team2Playing);
         }
-        else if (!matchInfo.isMatchActive && !matchCts.IsCancellationRequested) {
-            matchCts.Cancel();
+        else {
+            stopMatch();
+        }
+    }
+
+    private static void startMatch(AllTeams pTeam1Playing, AllTeams pTeam2Playing) {
+        if (isMatchActive) {
+            Debugger.print("There is already a ongoing match", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
         }
 
-        myTeamPlaying = isTB1 ? matchInfo.team1Playing : matchInfo.team2Playing;
+        Debugger.print("Starting match...");
+
+        matchCts.Cancel();
+        matchCts.Dispose();
+        matchCts = new CancellationTokenSource();
+
+        myTeamPlaying = isTB1 ? pTeam1Playing : pTeam2Playing;
+
+        matchStartedEvent?.Invoke();
+        
+        Debugger.print($"Match started: {pTeam1Playing} VS {pTeam2Playing}");
+    }
+
+    private static void stopMatch() {
+        if (!isMatchActive) {
+            Debugger.print("No match to stop", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
+
+        Debugger.print("Stopping match...");
+
+        matchCts.Cancel();
+
+        matchStoppedEvent?.Invoke();
+        
+        Debugger.print("Match stopped");
     }
 }
+
+public delegate void MatchStoppedEvent();
+public delegate void MatchStartedEvent();

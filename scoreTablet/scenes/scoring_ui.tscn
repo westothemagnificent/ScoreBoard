@@ -3,6 +3,7 @@
 [ext_resource type="ButtonGroup" uid="uid://dew6442l1p6nq" path="res://assets/scoreButtonGroup.tres" id="1_5itxm"]
 [ext_resource type="Script" uid="uid://g5oe3t4d3757" path="res://scripts/ScoringUI.cs" id="1_70mxb"]
 [ext_resource type="Script" uid="uid://csdwkpp8o6x8n" path="res://scripts/ScoreButton.cs" id="1_wduya"]
+[ext_resource type="ButtonGroup" uid="uid://c7llgswlvqk26" path="res://assets/commandButtonGroup.tres" id="4_t6kt3"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5itxm"]
 content_margin_left = 0.0
@@ -27,6 +28,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 16
 script = ExtResource("1_70mxb")
 scoreButtonGroup = ExtResource("1_5itxm")
+commandButtonGroup = ExtResource("4_t6kt3")
 
 [node name="banner" type="PanelContainer" parent="." unique_id=1995042042]
 custom_minimum_size = Vector2(0, 120)
@@ -48,7 +50,15 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Score: 0"
 
-[node name="sep" type="Control" parent="banner/margin/matchInfo" unique_id=593693418]
+[node name="sep" type="Control" parent="banner/margin/matchInfo" unique_id=1184645775]
+custom_minimum_size = Vector2(10, 0)
+layout_mode = 2
+
+[node name="pendingScoreDifference" type="Label" parent="banner/margin/matchInfo" unique_id=1493620934]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="sep2" type="Control" parent="banner/margin/matchInfo" unique_id=593693418]
 custom_minimum_size = Vector2(10, 0)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -58,7 +68,7 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Time: 00:00"
 
-[node name="sep2" type="Control" parent="banner/margin/matchInfo" unique_id=1186995203]
+[node name="sep3" type="Control" parent="banner/margin/matchInfo" unique_id=1186995203]
 custom_minimum_size = Vector2(30, 0)
 layout_mode = 2
 
@@ -158,18 +168,21 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CommandButtonOther"
+button_group = ExtResource("4_t6kt3")
 text = "Stop Timer"
 
 [node name="deadBot" type="Button" parent="hbox/toolBox" unique_id=344693509]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CommandButton"
+button_group = ExtResource("4_t6kt3")
 text = "Dead Bot"
 
 [node name="return" type="Button" parent="hbox/toolBox" unique_id=553043813]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CommandButtonOther"
+button_group = ExtResource("4_t6kt3")
 text = "Return"
 
 [node name="send" type="Button" parent="hbox/toolBox" unique_id=471230400]
@@ -177,4 +190,5 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 10
 theme_type_variation = &"CommandButton"
+button_group = ExtResource("4_t6kt3")
 text = "Send"

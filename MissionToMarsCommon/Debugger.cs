@@ -187,6 +187,7 @@ public static partial class Debugger {
 
     // miscellaneous
 
+    // FIXME: Crashes on godot IOException from the editor redirecting the output stream
     public static void printBanner(string message) {
         int width = Console.WindowWidth - message.Length;
         string pattern = "_-";
@@ -201,6 +202,7 @@ public static partial class Debugger {
         print(line,    pErrorLevel:ErrorLevel.NONE);
     }
 
+    // FIXME: Crashes on godot IOException from the editor redirecting the output stream
     public static void printFancyBanner(string message) {
         int width = Console.WindowWidth;
         string pattern = "_-";

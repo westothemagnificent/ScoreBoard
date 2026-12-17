@@ -15,6 +15,8 @@ public partial class ScoringUI : Control {
         set => field = Math.Max(value, 0);
     }
 
+    [Export] public int pendingScoreDifference;
+
     [Export] public string timerElapsedTimeExportedString {
         get => timerElapsedTimeString;
 
@@ -23,41 +25,66 @@ public partial class ScoringUI : Control {
 
     [Export] public ButtonGroup scoreButtonGroup;
 
+    [Export] public ButtonGroup commandButtonGroup;
+
     // vars
 
-    public TimeSpan timerElapsedTime => timer.Elapsed + netOffset;
+    public TimeSpan timerElapsedTime => timer.Elapsed + netTimerOffset;
     public string timerElapsedTimeString => $"{timerElapsedTime.Minutes:D2}:{timerElapsedTime.Seconds:D2}";
 
 
     // NOTE: Do not use timer.Elapsed as it does not include an offset for the network use timerElapsedTime instead
     private System.Diagnostics.Stopwatch timer = new();
-    private TimeSpan netOffset = TimeSpan.Zero;
+    private TimeSpan netTimerOffset = TimeSpan.Zero;
 
     // nodes
 
     private Label scoreLabel;
+    private Label pendingScoreDifferenceLabel;
     private Label timeLabel;
     private Label tabletIdLabel;
     private Label myTeamPlayingLabel;
 
-    private List<ScoreButton> scoreButtons = new List<ScoreButton>();
+    private Button stopTimerButton;
+    private Button deadBotButton;
+    private Button returnTripButton;
+
+    private Button sendButton;
+
+    private List<BaseButton> allButtons = new List<BaseButton>();
 
     // godot functions
 
     public override void _Ready() {
         scoreLabel = GetNode<Label>("%score");
+        pendingScoreDifferenceLabel = GetNode<Label>("%pendingScoreDifference");
         timeLabel = GetNode<Label>("%time");
         tabletIdLabel = GetNode<Label>("%tabletId");
         myTeamPlayingLabel = GetNode<Label>("%teamPlaying");
 
+        stopTimerButton = GetNode<Button>("%stopTimer");
+        deadBotButton = GetNode<Button>("%deadBot");
+        returnTripButton = GetNode<Button>("%return");
+
+        sendButton = GetNode<Button>("%send");
+
         // UI
         foreach (ScoreButton button in scoreButtonGroup.GetButtons()) {
-            scoreButtons.Add(button);
+            allButtons.Add(button);
             button.Pressed += () => scoreButtonPressed(button);
             
             // Disable until match
             button.Disabled = true;
         }
+
+        foreach (BaseButton button in commandButtonGroup.GetButtons()) {
+            allButtons.Add(button);
+            
+            // Disable until match
+            button.Disabled = true;
+        }
+
+        sendButton.Pressed += sendButtonPressed;
 
         tabletIdLabel.Text = Main.isTB1 ? "TB1" : "TB2";
         
@@ -68,7 +95,21 @@ public partial class ScoringUI : Control {
         scoreLabel.Text = $"Score: {score}";
         timeLabel.Text = $"Time: {timerElapsedTimeString}";
 
-        foreach (ScoreButton button in scoreButtons) {
+        if (pendingScoreDifference != 0) {
+            if (pendingScoreDifference > 0) {
+                pendingScoreDifferenceLabel.Text = $"+{pendingScoreDifference}";
+                pendingScoreDifferenceLabel.ThemeTypeVariation = "PendingScorePlus";
+            }
+            else {
+                pendingScoreDifferenceLabel.Text = $"{pendingScoreDifference}";
+                pendingScoreDifferenceLabel.ThemeTypeVariation = "PendingScoreMinus";
+            }
+        }
+        else {
+            pendingScoreDifferenceLabel.Text = "";
+        }
+
+        foreach (BaseButton button in allButtons) {
             button.Disabled = !Main.isMatchActive;
         }
 
@@ -78,8 +119,22 @@ public partial class ScoringUI : Control {
     // functions
 
     private void scoreButtonPressed(ScoreButton button) {
-        score += button.scoreModifier;
+        pendingScoreDifference += button.scoreModifier;
+    }
+
+    private void sendButtonPressed() {
+        score += pendingScoreDifference;
+        pendingScoreDifference = 0;
+
         netSendScore();
+    }
+
+    private void matchStarted() {
+        pendingScoreDifference = 0;
+    }
+
+    private void matchStopped() {
+        netSendPendingScoreWarn();
     }
     
     private void startLocalTimer() {
@@ -97,13 +152,16 @@ public partial class ScoringUI : Control {
     // networking
 
     private void netSetupEvents() {
-        Main.FMS.whenConnectionRestored(() => netSendScore());
+        Main.whenMatchStarted(matchStarted);
+        Main.whenMatchStopped(matchStopped);
+        
+        Main.FMS.whenConnectionRestored(netSendScore);
 
-        Main.FMS.whenMessagePublish("scoreReplace", (MessageContext context) => netScoreOverride(context));
+        Main.FMS.whenMessagePublish("scoreReplace", netScoreOverride);
 
-        Main.FMS.whenMessage("startTime", MessageFlags.NONE, (MessageContext context) => netStartLocalTimer(context));
-        Main.FMS.whenMessage("stopTime",  MessageFlags.NONE, (MessageContext context) => netStopLocalTimer(context));
-        Main.FMS.whenGetResponse("syncTime", (MessageContext context) => netSyncLocalTimer(context));
+        Main.FMS.whenMessage("startTime", MessageFlags.NONE, netStartLocalTimer);
+        Main.FMS.whenMessage("stopTime",  MessageFlags.NONE, netStopLocalTimer);
+        Main.FMS.whenGetResponse("syncTime", netSyncLocalTimer);
     }
 
     private void netSendScore() {
@@ -112,6 +170,21 @@ public partial class ScoringUI : Control {
         Message message = Message.createPublish(
             "score",
             new ScoreInfo(score)
+        );
+
+        Main.FMS.message(message);
+    }
+
+    // After the match warns FMS that this tablet has a pending score.
+    // That was not sent by the tablet operator before the match ended
+    private void netSendPendingScoreWarn() {
+        if (Main.isMatchActive) { return; }
+
+        if (pendingScoreDifference == 0) { return; }
+
+        Message message = Message.createPublish(
+            "pendingScore",
+            new ScoreInfo(pendingScoreDifference)
         );
 
         Main.FMS.message(message);
@@ -135,7 +208,7 @@ public partial class ScoringUI : Control {
 
         Message message = Message.createGet("syncTime");
 
-        netOffset = TimeSpan.Zero;
+        netTimerOffset = TimeSpan.Zero;
         _netSyncTimer.Restart();
         context.thisConnection.message(message);
     }
@@ -150,7 +223,7 @@ public partial class ScoringUI : Control {
 
         TimeSpan delay = _netSyncTimer.Elapsed;
 
-        netOffset = timeInfo.time + delay / 2 - timer.Elapsed;
+        netTimerOffset = timeInfo.time + delay / 2 - timer.Elapsed;
 
         Debugger.print($"Synced time. Local time: {timerElapsedTime}.");
     }

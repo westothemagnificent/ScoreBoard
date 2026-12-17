@@ -63,3 +63,7 @@ CommandButtonOther/styles/hover = SubResource("StyleBoxFlat_5om8u")
 CommandButtonOther/styles/normal = SubResource("StyleBoxFlat_5om8u")
 CommandButtonOther/styles/pressed = SubResource("StyleBoxFlat_twa6n")
 Control/font_sizes/font_size = 34
+PendingScoreMinus/base_type = &"Label"
+PendingScoreMinus/colors/font_color = Color(0.9490196, 0, 0, 1)
+PendingScorePlus/base_type = &"Label"
+PendingScorePlus/colors/font_color = Color(0, 0.7019608, 0.03529412, 1)
