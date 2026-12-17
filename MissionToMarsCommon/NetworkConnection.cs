@@ -20,6 +20,8 @@ public class NetworkConnection : IAsyncDisposable {
 
     private NetworkListener listenerForInbound;
 
+    private SynchronizationContext syncContext;
+
     private int started;
     private int disposed;
 
@@ -30,7 +32,7 @@ public class NetworkConnection : IAsyncDisposable {
 
     // events
 
-    private readonly Dictionary<WhenMessageTrigger, List<WhenMessageEvent>> whenMessageEvents = new();
+    private Dictionary<WhenMessageTrigger, List<WhenMessageEvent>> whenMessageEvents = new();
 
     private event ConnectedEvent connectedEvent;
     private event ConnectionLostEvent connectionLostEvent;
@@ -95,6 +97,16 @@ public class NetworkConnection : IAsyncDisposable {
         else {
             connection.role = NetworkConnectionRole.INBOUND;
             connection.listenerForInbound = NetworkListener.openPort(pLocalPort);
+        }
+
+        connection.syncContext = SynchronizationContext.Current;
+
+        if (Debugger.fatalIf(
+            connection.syncContext == null,
+            ErrorCodes.ERROR_GENERIC,
+            pMessage:"NetworkConnection requires a SynchronizationContext to pump events to the main thread"
+        )) {
+            return null;
         }
         
         return connection;
@@ -192,7 +204,7 @@ public class NetworkConnection : IAsyncDisposable {
     }
 
     public void removeWhenMessagePublish(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
-        removeWhenMessage(pMessageName, MessageFlags.PAYLOAD, pWhenMessageEvent);
+        removeWhenMessage(pMessageName, MessageFlags.PUBLISH | MessageFlags.PAYLOAD, pWhenMessageEvent);
     }
 
     public void removeWhenMessageGetAndPublish(string pMessageName, WhenMessageEvent pWhenMessageEvent) {
@@ -327,7 +339,13 @@ public class NetworkConnection : IAsyncDisposable {
                     Task read = handleRead(stream, connectionCts.Token);
                     Task write = handleWrite(stream, connectionCts.Token);
                     
-                    connectedEvent?.Invoke(firstConnectionFlag);
+                    syncContext.Send(
+                        _ => {
+                            connectedEvent?.Invoke(firstConnectionFlag);
+                        },
+                        null
+                    );
+
                     firstConnectionFlag = false;
 
                     Debugger.print($"Client connected: {ipEndPoint}");
@@ -350,7 +368,14 @@ public class NetworkConnection : IAsyncDisposable {
                 }
             }
             
-            if (!firstConnectionFlag) {  connectionLostEvent?.Invoke(); }
+            if (!firstConnectionFlag) {
+                syncContext.Send(
+                    _ => {
+                        connectionLostEvent?.Invoke();
+                    },
+                    null
+                );
+            }
             
             // Reconnection handling
 
@@ -379,12 +404,22 @@ public class NetworkConnection : IAsyncDisposable {
 
             if (!firstConnectionFlag) {
                 if (isConnected) {
-                    connectionRestoredEvent?.Invoke();
+                    syncContext.Send(
+                        _ => {
+                            connectionRestoredEvent?.Invoke();
+                        },
+                        null
+                    );
 
                     Debugger.print($"Connection restored! ({ipEndPoint})", pErrorLevel:Debugger.ErrorLevel.GOOD);
                 }
                 else {
-                    connectionRestoreFailedEvent?.Invoke();
+                    syncContext.Send(
+                        _ => {
+                            connectionRestoreFailedEvent?.Invoke();
+                        },
+                        null
+                    );
 
                     Debugger.print($"Could not restore connection to ({ipEndPoint})...", pErrorLevel:Debugger.ErrorLevel.FAIL);
                 }
@@ -396,7 +431,12 @@ public class NetworkConnection : IAsyncDisposable {
             }
         }
         
-        connectionDoneEvent?.Invoke();
+        syncContext.Send(
+            _ => {
+                connectionDoneEvent?.Invoke();
+            },
+            null
+        );
 
         Debugger.print($"Client disconnected ({ipEndPoint})");
     }
@@ -484,7 +524,12 @@ public class NetworkConnection : IAsyncDisposable {
             }
 
             foreach (WhenMessageEvent subscriber in subscribers) {
-                subscriber?.Invoke(new MessageContext(message, this));
+                syncContext.Send(
+                    _ => {
+                        subscriber?.Invoke(new MessageContext(message, this));
+                    },
+                    null
+                );
             }
         }
     }
@@ -626,12 +671,12 @@ public class NetworkConnection : IAsyncDisposable {
 
     public async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref disposed, 1) != 0) { return; }
-
-        messagesToRead.Writer.TryComplete();
-        messagesToWrite.Writer.TryComplete();
         
         // Shutdown
         lifetimeCts.Cancel();
+
+        messagesToRead.Writer.TryComplete();
+        messagesToWrite.Writer.TryComplete();
         
         // Wait for remaining events
         await (clientTask.AllowCanceled() ?? Task.CompletedTask);
@@ -639,6 +684,14 @@ public class NetworkConnection : IAsyncDisposable {
         // Interrupt pending network operations
         tcpClient?.Dispose();
         await (listenerForInbound?.DisposeAsync() ?? ValueTask.CompletedTask);
+
+        connectedEvent = null;
+        connectionLostEvent = null;
+        connectionRestoredEvent = null;
+        connectionRestoreFailedEvent = null;
+        connectionDoneEvent = null;
+
+        whenMessageEvents = null;
         
         GC.SuppressFinalize(this);
     }
@@ -652,28 +705,7 @@ public delegate void ConnectionRestoredEvent();
 public delegate void ConnectionRestoreFailedEvent();
 public delegate void ConnectionDoneEvent();
 
-public readonly record struct WhenMessageTrigger(string name, MessageFlags exactFlags); // {
-
-    // public readonly string name;
-    // public readonly MessageFlags requiredFlags;
-
-    // public WhenMessageTrigger(string pName, MessageFlags pRequiredFlags) {
-    //     if (name == null) { pName = ""; }
-
-    //     name = pName;
-    //     requiredFlags = pRequiredFlags;
-    // }
-
-    // // Only name based equality
-
-    // public readonly bool Equals(WhenMessageTrigger other) => other.name.Equals(other.name);
-    // public override readonly bool Equals(object obj) => obj is HandShake other && Equals(other);
-
-    // public override readonly int GetHashCode() => HashCode.Combine(registrySig);
-
-    // public static bool operator ==(HandShake left, HandShake right) => left.Equals(right);
-    // public static bool operator !=(HandShake left, HandShake right) => !left.Equals(right);
-//}
+public readonly record struct WhenMessageTrigger(string name, MessageFlags exactFlags);
 
 public struct MessageContext {
     // data

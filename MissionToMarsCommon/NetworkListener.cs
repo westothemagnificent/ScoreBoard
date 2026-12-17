@@ -4,6 +4,7 @@ using System.Net.Sockets;
 
 namespace MissionToMarsCommon;
 
+// FIXME: Pump events to main thread
 internal class NetworkListener : IAsyncDisposable {
 
     // vars
@@ -159,6 +160,8 @@ internal class NetworkListener : IAsyncDisposable {
         tcpListener.Dispose();
         lifetimeCts.Dispose();
         listenCts.Dispose();
+
+        incomingConnectionEvent = null;
 
         GC.SuppressFinalize(this);
     }

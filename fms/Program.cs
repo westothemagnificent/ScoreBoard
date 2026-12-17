@@ -1,4 +1,5 @@
 ﻿using MissionToMarsCommon;
+using Nito.AsyncEx;
 
 namespace FMS;
 
@@ -29,7 +30,10 @@ public class FMSMain {
 
     // entry point
 
-    public static async Task Main() {
+    static void Main(string[] args) => AsyncContext.Run(() => AsyncMain(args));
+
+    public static async Task AsyncMain(string[] args) {
+
         Debugger.printFancyBanner("FMS startup");
         Debugger.print("", Debugger.ErrorLevel.NONE);
         //Debugger.setVerbosity(Debugger.Verbosity.ALL, pQuiet:true);
