@@ -84,6 +84,8 @@ public partial class ScoringUI : Control {
             button.Disabled = true;
         }
 
+        stopTimerButton.Pressed += stopTimerButtonPressed;
+        
         sendButton.Pressed += sendButtonPressed;
 
         tabletIdLabel.Text = Main.isTB1 ? "TB1" : "TB2";
@@ -110,7 +112,7 @@ public partial class ScoringUI : Control {
         }
 
         foreach (BaseButton button in allButtons) {
-            button.Disabled = !Main.isMatchActive;
+            button.Disabled = !Main.isTabletActive;
         }
 
         myTeamPlayingLabel.Text = Main.myTeamPlaying.ToString();
@@ -122,6 +124,12 @@ public partial class ScoringUI : Control {
         pendingScoreDifference += button.scoreModifier;
     }
 
+    private void stopTimerButtonPressed() {
+        stopLocalTimer();
+        stopTimer();
+        Main.stopTablet();
+    }
+
     private void sendButtonPressed() {
         score += pendingScoreDifference;
         pendingScoreDifference = 0;
@@ -129,11 +137,12 @@ public partial class ScoringUI : Control {
         netSendScore();
     }
 
-    private void matchStarted() {
+    private void tabletStarted() {
         pendingScoreDifference = 0;
     }
 
-    private void matchStopped() {
+    private void tabletStopped() {
+        stopLocalTimer();
         netSendPendingScoreWarn();
     }
     
@@ -149,23 +158,27 @@ public partial class ScoringUI : Control {
         Debugger.print("Timer stopped");
     }
 
+    private void stopTimer() {
+        stopLocalTimer();
+        netStopFMSTimer();
+    }
+
     // networking
 
     private void netSetupEvents() {
-        Main.whenMatchStarted(matchStarted);
-        Main.whenMatchStopped(matchStopped);
+        Main.whenTabletStarted(tabletStarted);
+        Main.whenTabletStopped(tabletStopped);
         
         Main.FMS.whenConnectionRestored(netSendScore);
 
         Main.FMS.whenMessagePublish("scoreReplace", netScoreOverride);
 
         Main.FMS.whenMessage("startTime", MessageFlags.NONE, netStartLocalTimer);
-        Main.FMS.whenMessage("stopTime",  MessageFlags.NONE, netStopLocalTimer);
         Main.FMS.whenGetResponse("syncTime", netSyncLocalTimer);
     }
 
     private void netSendScore() {
-        if (!Main.isMatchActive) { return; }
+        if (!Main.isTabletActive) { return; }
 
         Message message = Message.createPublish(
             "score",
@@ -178,7 +191,7 @@ public partial class ScoringUI : Control {
     // After the match warns FMS that this tablet has a pending score.
     // That was not sent by the tablet operator before the match ended
     private void netSendPendingScoreWarn() {
-        if (Main.isMatchActive) { return; }
+        if (Main.isTabletActive) { return; }
 
         if (pendingScoreDifference == 0) { return; }
 
@@ -192,7 +205,7 @@ public partial class ScoringUI : Control {
 
     private void netScoreOverride(MessageContext context) {
         // FMS Score overrides happen when there is no match running
-        if (Main.isMatchActive) { return; }
+        if (Main.isTabletActive) { return; }
 
         if (context.message.getPayload<ScoreInfo>() is not ScoreInfo scoreInfo) { return; }
 
@@ -202,7 +215,7 @@ public partial class ScoringUI : Control {
     private System.Diagnostics.Stopwatch _netSyncTimer = new();
 
     private void netStartLocalTimer(MessageContext context) {
-        if (!Main.isMatchActive) { return; }
+        if (!Main.isTabletActive) { return; }
 
         startLocalTimer();
 
@@ -214,7 +227,7 @@ public partial class ScoringUI : Control {
     }
 
     private void netSyncLocalTimer(MessageContext context) {
-        if (!Main.isMatchActive || !timer.IsRunning) { return; }
+        if (!Main.isTabletActive || !timer.IsRunning) { return; }
 
         if (context.message.getPayload<TimeInfo>() is not TimeInfo timeInfo) { return; }
 
@@ -228,7 +241,9 @@ public partial class ScoringUI : Control {
         Debugger.print($"Synced time. Local time: {timerElapsedTime}.");
     }
 
-    private void netStopLocalTimer(MessageContext context) {
-        stopLocalTimer();
+    private void netStopFMSTimer() {
+        Message message = Message.create("stopTime", MessageFlags.NONE);
+
+        Main.FMS.message(message);
     }
 }

@@ -16,13 +16,13 @@ public partial class Main : Control {
     public static NetworkConnection FMS {get; private set;}
     public static AllTeams myTeamPlaying = AllTeams.MERCURY;
 
-    public static bool isMatchActive => !matchCts.IsCancellationRequested;
-    public static CancellationToken matchToken => matchCts.Token;
+    public static bool isTabletActive => !tabletActiveCts.IsCancellationRequested;
+    public static CancellationToken matchToken => tabletActiveCts.Token;
     
-    private static CancellationTokenSource matchCts = new CancellationTokenSource();
+    private static CancellationTokenSource tabletActiveCts = new CancellationTokenSource();
 
-    private static event MatchStartedEvent matchStartedEvent;
-    private static event MatchStoppedEvent matchStoppedEvent;
+    private static event TabletStartedEvent matchStartedEvent;
+    private static event TabletStoppedEvent matchStoppedEvent;
 
     // godot functions
 
@@ -84,7 +84,7 @@ public partial class Main : Control {
     // Putting this in ready ensures all children are already setup before this is called
     public override void _Ready() {
         // Cancel cts no match yet
-        matchCts.Cancel();
+        tabletActiveCts.Cancel();
 
         netSetupEvents();
 
@@ -95,26 +95,60 @@ public partial class Main : Control {
         await FMS.DisposeAsync();
         FMS = null;
         
-        matchCts.Dispose();
-        matchCts = null;
+        tabletActiveCts.Dispose();
+        tabletActiveCts = null;
         
         matchStartedEvent = null;
         matchStoppedEvent = null;
     }
 
-    public static void whenMatchStarted(MatchStartedEvent startedEvent) {
+    public static void startTablet(AllTeams pTeam1Playing, AllTeams pTeam2Playing) {
+        if (isTabletActive) {
+            Debugger.print("Tablet is already active", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
+
+        Debugger.print("Starting tablet...");
+
+        tabletActiveCts.Cancel();
+        tabletActiveCts.Dispose();
+        tabletActiveCts = new CancellationTokenSource();
+
+        myTeamPlaying = isTB1 ? pTeam1Playing : pTeam2Playing;
+
+        matchStartedEvent?.Invoke();
+        
+        Debugger.print($"Tablet started: {pTeam1Playing} VS {pTeam2Playing}");
+    }
+
+    public static void stopTablet() {
+        if (!isTabletActive) {
+            Debugger.print("Tablet is not active", pErrorLevel:Debugger.ErrorLevel.WARNING);
+            return;
+        }
+
+        Debugger.print("Stopping tablet...");
+
+        tabletActiveCts.Cancel();
+
+        matchStoppedEvent?.Invoke();
+        
+        Debugger.print("Tablet stopped");
+    }
+
+    public static void whenTabletStarted(TabletStartedEvent startedEvent) {
         matchStartedEvent += startedEvent;
     }
 
-    public static void whenMatchStopped(MatchStoppedEvent stoppedEvent) {
+    public static void whenTabletStopped(TabletStoppedEvent stoppedEvent) {
         matchStoppedEvent += stoppedEvent;
     }
 
-    public static void removeWhenMatchStarted(MatchStartedEvent startedEvent) {
+    public static void removeWhenTabletStarted(TabletStartedEvent startedEvent) {
         matchStartedEvent -= startedEvent;
     }
 
-    public static void removeWhenMatchStopped(MatchStoppedEvent stoppedEvent) {
+    public static void removeWhenTabletStopped(TabletStoppedEvent stoppedEvent) {
         matchStoppedEvent -= stoppedEvent;
     }
 
@@ -137,7 +171,7 @@ public partial class Main : Control {
         }
         );
 
-        FMS.whenConnectionLost(() => matchCts.Cancel());
+        FMS.whenConnectionLost(() => tabletActiveCts.Cancel());
 
         FMS.whenMessagePublish("matchInfo", netUpdateMatchInfo);
     }
@@ -146,47 +180,13 @@ public partial class Main : Control {
         if (context.message.getPayload<MatchInfo>() is not MatchInfo matchInfo) { return; }
 
         if (matchInfo.isMatchActive) {
-            startMatch(matchInfo.team1Playing, matchInfo.team2Playing);
+            startTablet(matchInfo.team1Playing, matchInfo.team2Playing);
         }
         else {
-            stopMatch();
+            stopTablet();
         }
-    }
-
-    private static void startMatch(AllTeams pTeam1Playing, AllTeams pTeam2Playing) {
-        if (isMatchActive) {
-            Debugger.print("There is already a ongoing match", pErrorLevel:Debugger.ErrorLevel.WARNING);
-            return;
-        }
-
-        Debugger.print("Starting match...");
-
-        matchCts.Cancel();
-        matchCts.Dispose();
-        matchCts = new CancellationTokenSource();
-
-        myTeamPlaying = isTB1 ? pTeam1Playing : pTeam2Playing;
-
-        matchStartedEvent?.Invoke();
-        
-        Debugger.print($"Match started: {pTeam1Playing} VS {pTeam2Playing}");
-    }
-
-    private static void stopMatch() {
-        if (!isMatchActive) {
-            Debugger.print("No match to stop", pErrorLevel:Debugger.ErrorLevel.WARNING);
-            return;
-        }
-
-        Debugger.print("Stopping match...");
-
-        matchCts.Cancel();
-
-        matchStoppedEvent?.Invoke();
-        
-        Debugger.print("Match stopped");
     }
 }
 
-public delegate void MatchStoppedEvent();
-public delegate void MatchStartedEvent();
+public delegate void TabletStoppedEvent();
+public delegate void TabletStartedEvent();

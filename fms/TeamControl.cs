@@ -11,12 +11,16 @@ public class TeamControl {
 
     public string timeString => $"{time.Minutes:D2}:{time.Seconds:D2}";
 
+    public bool isTabletDisabled = false;
+
 
     private int score = 0;
 
     private readonly System.Diagnostics.Stopwatch timer = new();
     
     private readonly TeamSide side;
+
+    private event TabletDisabledEvent tabletDisabledEvent;
 
     // networking
 
@@ -62,6 +66,16 @@ public class TeamControl {
         netStopTimer();
     }
 
+    // events
+
+    public void whenTabletDisabled(TabletDisabledEvent disabledEvent) {
+        tabletDisabledEvent += disabledEvent;
+    }
+
+    public void removeWhenTabletDisabled(TabletDisabledEvent disabledEvent) {
+        tabletDisabledEvent -= disabledEvent;
+    }
+
     // functions
 
     private void startLocalTimer() => timer.Restart();
@@ -72,6 +86,8 @@ public class TeamControl {
     private void netSetupEvents() {
         display.whenMessageGet("syncTime", netSyncTimerResponder);
         tablet.whenMessageGet("syncTime", netSyncTimerResponder);
+        
+        tablet.whenMessage("stopTime", MessageFlags.NONE, netTabletTimerStopped);
 
         tablet.whenMessagePublish("score", netUpdateLocalScore);
         tablet.whenMessagePublish("pendingScore", netPendingScoreWarn);
@@ -140,7 +156,26 @@ public class TeamControl {
         Debugger.print($"{side} timer started");
     }
 
+    private void netTabletTimerStopped(MessageContext context) {
+
+        stopLocalTimer();
+
+        Message message = Message.create(
+            "stopTime",
+            MessageFlags.NONE
+        );
+
+        display.message(message);
+
+        Debugger.print($"{side} timer was stopped by tablet operator. Local time is: {time}.");
+
+        // Tablet only stop timer doubles has a tablet disabled signal
+        isTabletDisabled = true;
+        tabletDisabledEvent?.Invoke();
+    }
+
     private void netStopTimer() {
+
         Message message = Message.create(
             "stopTime",
             MessageFlags.NONE
@@ -163,3 +198,5 @@ public class TeamControl {
         Debugger.print($"FMS responded to timer sync request for {side}. Local time is: {time}.");
     }
 }
+
+public delegate void TabletDisabledEvent();

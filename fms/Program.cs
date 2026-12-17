@@ -84,6 +84,9 @@ public class FMSMain {
         team1 = new TeamControl(TeamSide.TEAM_1, JSD, TB1);
         team2 = new TeamControl(TeamSide.TEAM_2, JSD, TB2);
 
+        team1.whenTabletDisabled(tabletDisabledEvent);
+        team2.whenTabletDisabled(tabletDisabledEvent);
+
         startDevices();
         
         await Task.Delay(Timeout.Infinite);
@@ -240,17 +243,14 @@ public class FMSMain {
 
     // functions
 
-    // setters
+    private static void tabletDisabledEvent() {
+        if (!isMatchActive) { return; }
 
-    // private static async Task handleMatch(CancellationToken pToken) {
-    //     Debugger.print("Match task started");
-
-    //     while (matchActive) {
-    //         await Task.Delay(500, pToken);
-    //     }
-
-    //     Debugger.print("Match task stopped");
-    // }
+        if (team1.isTabletDisabled && team2.isTabletDisabled) {
+            Debugger.print("Match stopped normally by both tablet operators!", pErrorLevel:Debugger.ErrorLevel.GOOD);
+            stopMatch();
+        }
+    }
 
     // networking
 
