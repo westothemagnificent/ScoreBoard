@@ -43,9 +43,26 @@ public partial class ScoreBoard : Panel {
     private PackedScene teamJupiterScene;
     private PackedScene teamSaturnScene;
 
+    // godot functions
+
+    public override void _Ready() {
+
+        teamMercuryScene = ResourceLoader.Load<PackedScene>("res://scenes/team_mercury.tscn");
+        teamVenusScene = ResourceLoader.Load<PackedScene>("res://scenes/team_venus.tscn");
+        teamJupiterScene = ResourceLoader.Load<PackedScene>("res://scenes/team_jupiter.tscn");
+        teamSaturnScene = ResourceLoader.Load<PackedScene>("res://scenes/team_saturn.tscn");
+
+        teamsBanner = GetNode<HBoxContainer>("%teamsBanner");
+
+        updateTeam1(team1);
+        updateTeam2(team2);
+
+        netSetupEvents();
+    }
+
     // api
 
-    public void startTeamTimer(TeamSide pTeam) {
+    public void _startTeamTimer(TeamSide pTeam) {
         switch (pTeam) {
             case TeamSide.TEAM_1:
                 if (IsInstanceValid(team1UI)) { team1UI.startTimer(); }
@@ -56,7 +73,21 @@ public partial class ScoreBoard : Panel {
         }
     }
 
-    public void stopTeamTimer(TeamSide pTeam) {
+    
+    public TimeSpan getTeamTimer(TeamSide pTeam) {
+        switch (pTeam) {
+            case TeamSide.TEAM_1:
+                if (IsInstanceValid(team1UI)) { return team1UI.time; }
+                break;
+            case TeamSide.TEAM_2:
+                if (IsInstanceValid(team2UI)) { return team2UI.time; }
+                break;
+        }
+
+        return TimeSpan.Zero;
+    }
+
+    public void _stopTeamTimer(TeamSide pTeam) {
         switch (pTeam) {
             case TeamSide.TEAM_1:
                 if (IsInstanceValid(team1UI)) { team1UI.stopTimer(); }
@@ -67,7 +98,7 @@ public partial class ScoreBoard : Panel {
         }
     }
 
-    public void setDisplayedTeamScore(TeamSide pTeam, int pScore) {
+    public void _setDisplayedTeamScore(TeamSide pTeam, int pScore) {
         switch (pTeam) {
             case TeamSide.TEAM_1:
                 if (IsInstanceValid(team1UI)) { team1UI.score = pScore; }
@@ -92,24 +123,6 @@ public partial class ScoreBoard : Panel {
     }
 
     // functions
-
-    public override void _Ready() {
-
-        teamMercuryScene = ResourceLoader.Load<PackedScene>("res://scenes/team_mercury.tscn");
-        teamVenusScene = ResourceLoader.Load<PackedScene>("res://scenes/team_venus.tscn");
-        teamJupiterScene = ResourceLoader.Load<PackedScene>("res://scenes/team_jupiter.tscn");
-        teamSaturnScene = ResourceLoader.Load<PackedScene>("res://scenes/team_saturn.tscn");
-
-        teamsBanner = GetNode<HBoxContainer>("%teamsBanner");
-
-        updateTeam1(team1);
-        updateTeam2(team2);
-
-        setDisplayedTeamScore(TeamSide.TEAM_1, 30);
-        setDisplayedTeamScore(TeamSide.TEAM_2, 300);
-
-        startTeamTimer(TeamSide.TEAM_1);
-    }
 
     private void updateTeam1(AllTeams pTeam) {
         if (!IsInsideTree()) { return; }
@@ -173,5 +186,44 @@ public partial class ScoreBoard : Panel {
         Team teamUI = scene.Instantiate<Team>();
 
         return teamUI;
+    }
+
+    private void matchStarted() {
+        updateTeam1(Main.team1Playing);
+        updateTeam2(Main.team2Playing);
+    }
+
+    private void matchStopped() {
+        _stopTeamTimer(TeamSide.TEAM_1);
+        _stopTeamTimer(TeamSide.TEAM_2);
+    }
+
+    // networking
+
+    private void netSetupEvents() {
+        Main.whenMatchStarted(matchStarted);
+        Main.whenMatchStopped(matchStopped);
+
+        Main.FMS.whenMessagePublish("score", netUpdateScore);
+        Main.FMS.whenMessagePublish("startTime", netTimerStart);
+        Main.FMS.whenMessagePublish("stopTime", netTimerStop);
+    }
+
+    private void netTimerStart(MessageContext context) {
+        if (context.message.getPayload<TimerStartStopInfo>() is not TimerStartStopInfo timerStartStopInfo) { return; }
+
+        _startTeamTimer(timerStartStopInfo.side);
+    }
+
+    private void netTimerStop(MessageContext context) {
+        if (context.message.getPayload<TimerStartStopInfo>() is not TimerStartStopInfo timerStartStopInfo) { return; }
+
+        _stopTeamTimer(timerStartStopInfo.side);
+    }
+
+    private void netUpdateScore(MessageContext context) {
+        if (context.message.getPayload<ScoreInfo>() is not ScoreInfo scoreInfo) { return; }
+
+        _setDisplayedTeamScore(scoreInfo.side, scoreInfo.score);
     }
 }

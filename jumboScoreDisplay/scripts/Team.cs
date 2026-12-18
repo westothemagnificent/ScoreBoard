@@ -10,46 +10,22 @@ public partial class Team : PanelContainer {
 
 
     // controls wether main content is display on the right or left
-    [Export] public bool useLeft {
-        get;
+    [Export] public bool useLeft;
 
-        set {
-            updateLayout(value);
-
-            field = value;
-        }
-    }
-
-    [Export] public int score {
-        get;
-
-        set {
-            updateScore(value);
-
-            field = value;
-        }
-    }
+    [Export] public int score;
 
     [Export] public string timerElapsedTimeExportedString {
-        get => timerElapsedTimeString;
+        get => timeString;
 
         set {}
     }
 
-    [Export] public string name {
-        get;
-
-        set {
-            updateName(value);
-
-            field = value;
-        }
-    } = "NAME";
+    [Export] public string name = "NAME";
 
     // vars
 
-    public TimeSpan timerElapsedTime => timer.Elapsed;
-    public string timerElapsedTimeString => $"{timerElapsedTime.Minutes:D2}:{timerElapsedTime.Seconds:D2}";
+    public TimeSpan time => timer.Elapsed;
+    public string timeString => $"{time.Minutes:D2}:{time.Seconds:D2}";
 
     private readonly System.Diagnostics.Stopwatch timer = new System.Diagnostics.Stopwatch();
 
@@ -61,25 +37,9 @@ public partial class Team : PanelContainer {
     private Label scoreLabel;
     private Label timerLabel;
 
-
-    // api
-
-    public void startTimer() {
-        timer.Reset();
-        timer.Start();
-    }
-
-    public void stopTimer() {
-        timer.Stop();
-    }
-
-    // functions
-
-    public override void _Process(double delta) {
-        timerLabel.Text = timerElapsedTimeString;
-    }
-
-
+    
+    // godot functions
+    
     public override void _Ready() {
         content = GetNode<HBoxContainer>("%content");
 
@@ -87,15 +47,9 @@ public partial class Team : PanelContainer {
         scoreLabel = GetNode<Label>("%score");
         timerLabel = GetNode<Label>("%timerDisplay");
 
-        updateLayout(useLeft);
-        updateScore(score);
-        updateName(name);
-    }
+        teamNameLabel.Text = name;
 
-    private void updateLayout(bool pUseLeft) {
-        if (!IsInsideTree()) { return; }
-
-        if (pUseLeft) {
+        if (useLeft) {
             content.LayoutDirection = LayoutDirectionEnum.Rtl;
         }
         else {
@@ -103,15 +57,18 @@ public partial class Team : PanelContainer {
         }
     }
 
-    private void updateScore(int pScore) {
-        if (!IsInsideTree()) { return; }
-
-        scoreLabel.Text = pScore.ToString();
+    public override void _Process(double delta) {
+        timerLabel.Text = timeString;
+        scoreLabel.Text = score.ToString();
     }
 
-    private void updateName(string pName) {
-        if (!IsInsideTree()) { return; }
+    // api
 
-        teamNameLabel.Text = pName;
+    public void startTimer() {
+        timer.Restart();
+    }
+
+    public void stopTimer() {
+        timer.Stop();
     }
 }

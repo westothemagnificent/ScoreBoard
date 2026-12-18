@@ -16,10 +16,6 @@ config/features=PackedStringArray("4.6", "C#", "GL Compatibility")
 run/flush_stdout_on_print=true
 config/icon="res://icon.svg"
 
-[autoload]
-
-Global="*uid://d120xmes1p4x8"
-
 [dotnet]
 
 project/assembly_name="ScoreBoard"

@@ -76,7 +76,6 @@ public partial class Main : Control {
 
 #endif
 
-        // We block so that there is a valid NetworkConnection always available
         FMS = NetworkConnection.connectTo(
             NetworkConstants.FMS_IP,
             isTB1 ? NetworkConstants.FMS_PORT_TB1 : NetworkConstants.FMS_PORT_TB2,

@@ -12,7 +12,7 @@ public partial class ScoringUI : Control {
     [Export] public int score {
         get;
 
-        set => field = Math.Max(value, 0);
+        private set => field = Math.Max(value, 0);
     }
 
     [Export] public int pendingScoreDifference;
