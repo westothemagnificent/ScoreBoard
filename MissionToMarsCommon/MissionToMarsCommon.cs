@@ -40,9 +40,10 @@ public static class ErrorCodes {
     public const ushort ENV_LOAD_FAILED = 68;
 }
 
+// This does not start at zero so a value of one is TEAM_1 and value of 2 is TEAM_2 :)
 public enum TeamSide : byte {
-    TEAM_1,
-    TEAM_2
+    TEAM_1 = 1,
+    TEAM_2 = 2
 }
 
 public enum AllTeams : byte {

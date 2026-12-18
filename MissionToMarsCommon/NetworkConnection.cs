@@ -308,9 +308,6 @@ public class NetworkConnection : IAsyncDisposable {
 
                     if (myHandShake != otherHandShake) {
 
-                        Debugger.print(myHandShake.registrySig);
-                        Debugger.print(otherHandShake.registrySig);
-
                         if (role == NetworkConnectionRole.OUTBOUND) {
                             Debugger.print($"Unable to connect fully to ({ipEndPoint}): Hand shake failed", pErrorLevel:Debugger.ErrorLevel.FAIL);
                             Debugger.print("Hint: The Network Registry is likely being out of sync. Rebuild with the updated code.", pErrorLevel:Debugger.ErrorLevel.FAIL);

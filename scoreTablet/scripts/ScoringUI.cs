@@ -166,6 +166,8 @@ public partial class ScoringUI : Control {
     // networking
 
     private void netSetupEvents() {
+        // FIXME: Assert that FMS is sending info to the correct tablet right now tablets do not care about side info 
+
         Main.whenTabletStarted(tabletStarted);
         Main.whenTabletStopped(tabletStopped);
         
@@ -173,7 +175,7 @@ public partial class ScoringUI : Control {
 
         Main.FMS.whenMessagePublish("scoreReplace", netScoreOverride);
 
-        Main.FMS.whenMessage("startTime", MessageFlags.NONE, netStartLocalTimer);
+        Main.FMS.whenMessagePublish("startTime", netStartLocalTimer);
         Main.FMS.whenGetResponse("syncTime", netSyncLocalTimer);
     }
 
@@ -182,7 +184,7 @@ public partial class ScoringUI : Control {
 
         Message message = Message.createPublish(
             "score",
-            new ScoreInfo(score)
+            new ScoreInfo(score, Main.mySide)
         );
 
         Main.FMS.message(message);
@@ -197,7 +199,7 @@ public partial class ScoringUI : Control {
 
         Message message = Message.createPublish(
             "pendingScore",
-            new ScoreInfo(pendingScoreDifference)
+            new ScoreInfo(pendingScoreDifference, Main.mySide)
         );
 
         Main.FMS.message(message);
@@ -242,7 +244,10 @@ public partial class ScoringUI : Control {
     }
 
     private void netStopFMSTimer() {
-        Message message = Message.create("stopTime", MessageFlags.NONE);
+        Message message = Message.createPublish(
+            "stopTime",
+            new TimerStartStopInfo(Main.mySide)
+        );
 
         Main.FMS.message(message);
     }

@@ -12,9 +12,10 @@ public partial class Main : Control {
     // vars
     
     public static bool isTB1 {get; private set;}
+    public static TeamSide mySide {get; private set;}
     
     public static NetworkConnection FMS {get; private set;}
-    public static AllTeams myTeamPlaying = AllTeams.MERCURY;
+    public static AllTeams myTeamPlaying {get; private set;}
 
     public static bool isTabletActive => !tabletActiveCts.IsCancellationRequested;
     public static CancellationToken matchToken => tabletActiveCts.Token;
@@ -64,6 +65,8 @@ public partial class Main : Control {
 #endif
 
         Debugger.print($"Starting as: {(isTB1 ? "TB1" : "TB2")}");
+
+        mySide = isTB1 ? TeamSide.TEAM_1 : TeamSide.TEAM_2;
 
 #if DEBUG
         Window window = GetWindow();

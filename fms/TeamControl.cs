@@ -87,7 +87,7 @@ public class TeamControl {
         display.whenMessageGet("syncTime", netSyncTimerResponder);
         tablet.whenMessageGet("syncTime", netSyncTimerResponder);
         
-        tablet.whenMessage("stopTime", MessageFlags.NONE, netTabletTimerStopped);
+        tablet.whenMessagePublish("stopTime", netTabletTimerStopped);
 
         tablet.whenMessagePublish("score", netUpdateLocalScore);
         tablet.whenMessagePublish("pendingScore", netPendingScoreWarn);
@@ -96,7 +96,7 @@ public class TeamControl {
     private void netSendScoreToDisplay() {
         Message messageDisplay = Message.createPublish(
             "score",
-            new ScoreInfo(score)
+            new ScoreInfo(score, side)
         );
         
         display.message(messageDisplay);
@@ -105,7 +105,7 @@ public class TeamControl {
     private void netSendScoreTabletOverride() {
         Message messageTablet = Message.createPublish(
             "scoreReplace",
-            new ScoreInfo(score)
+            new ScoreInfo(score, side)
         );
 
         tablet.message(messageTablet);
@@ -145,9 +145,9 @@ public class TeamControl {
     }
 
     private void netStartTimer() {
-        Message message = Message.create(
+        Message message = Message.createPublish(
             "startTime",
-            MessageFlags.NONE
+            new TimerStartStopInfo(side)
         );
 
         tablet.message(message);
@@ -160,9 +160,9 @@ public class TeamControl {
 
         stopLocalTimer();
 
-        Message message = Message.create(
+        Message message = Message.createPublish(
             "stopTime",
-            MessageFlags.NONE
+            new TimerStartStopInfo(side)
         );
 
         display.message(message);
@@ -176,9 +176,9 @@ public class TeamControl {
 
     private void netStopTimer() {
 
-        Message message = Message.create(
+        Message message = Message.createPublish(
             "stopTime",
-            MessageFlags.NONE
+            new TimerStartStopInfo(side)
         );
 
         tablet.message(message);
@@ -190,7 +190,7 @@ public class TeamControl {
     private void netSyncTimerResponder(MessageContext context) {
         Message message = Message.createResponse(
             context.message,
-            new TimeInfo(time)
+            new TimeInfo(time, side)
         );
 
         context.thisConnection.message(message);

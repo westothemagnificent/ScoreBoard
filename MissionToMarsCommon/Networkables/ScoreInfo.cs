@@ -4,16 +4,12 @@ using System.Runtime.InteropServices;
 namespace MissionToMarsCommon;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public struct ScoreInfo : INetworkable {
+public record struct ScoreInfo(
+    int score,
+    TeamSide side
+) : INetworkable {
+
     public static byte __networkableId { get; set; }
-
-    // vars
-
-    public int score;
-
-    public ScoreInfo(int pScore) {
-        score = pScore;
-    }
 
     // functions
 
