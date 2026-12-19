@@ -56,9 +56,9 @@ public class TeamControl {
         return score;
     }
 
-    public void startTimer() {
+    public void matchStarted() {
         startLocalTimer();
-        netStartTimer();
+        isTabletDisabled = false;
     }
 
     public void stopTimer() {
@@ -144,18 +144,6 @@ public class TeamControl {
         );
     }
 
-    private void netStartTimer() {
-        Message message = Message.createPublish(
-            "startTime",
-            new TimerStartStopInfo(side)
-        );
-
-        tablet.message(message);
-        display.message(message);
-        
-        Debugger.print($"{side} timer started");
-    }
-
     private void netTabletTimerStopped(MessageContext context) {
 
         stopLocalTimer();
@@ -175,13 +163,11 @@ public class TeamControl {
     }
 
     private void netStopTimer() {
-
         Message message = Message.createPublish(
             "stopTime",
             new TimerStartStopInfo(side)
         );
 
-        tablet.message(message);
         display.message(message);
 
         Debugger.print($"{side} timer stopped. Local time is: {time}.");

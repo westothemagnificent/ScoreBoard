@@ -133,8 +133,8 @@ public class FMSMain {
         TB2.message(matchInfoMessage);
         JSD.message(matchInfoMessage);
 
-        team1.startTimer();
-        team2.startTimer();
+        team1.matchStarted();
+        team2.matchStarted();
 
         Debugger.printFancyBanner($"Match started: {team1Playing} VS {team2Playing}");
     }
@@ -211,10 +211,10 @@ public class FMSMain {
     public static void _startTeamTimer(TeamSide pSide) {
         switch (pSide) {
             case TeamSide.TEAM_1:
-                team1.startTimer();
+                team1.matchStarted();
                 break;
             case TeamSide.TEAM_2:
-                team2.startTimer();
+                team2.matchStarted();
                 break;
         }
     }

@@ -24,9 +24,11 @@ public partial class Team : PanelContainer {
 
     // vars
 
-    public TimeSpan time => timer.Elapsed;
+    public TimeSpan time => timer.Elapsed + netTimerOffset;
+    public TimeSpan netTimerOffset = TimeSpan.Zero;
     public string timeString => $"{time.Minutes:D2}:{time.Seconds:D2}";
 
+    // NOTE: Do not use timer.Elapsed as it does not include an offset for the network use timerElapsedTime instead
     private readonly System.Diagnostics.Stopwatch timer = new System.Diagnostics.Stopwatch();
 
     // nodes
@@ -70,5 +72,22 @@ public partial class Team : PanelContainer {
 
     public void stopTimer() {
         timer.Stop();
+    }
+
+    // HACK: This is a UI class that supports some networking operations
+    // With public api for offsetting timer
+    // networking
+
+    private System.Diagnostics.Stopwatch _netSyncTimer = new();
+
+    public void netStartOffsetTimer() {
+        netTimerOffset = TimeSpan.Zero;
+        _netSyncTimer.Restart();
+    }
+
+    public void netStopOffsetTimer(TimeSpan pTimeAtSent) {
+        _netSyncTimer.Stop();
+        TimeSpan delay = _netSyncTimer.Elapsed;
+        netTimerOffset = pTimeAtSent + delay / 2 - timer.Elapsed;
     }
 }

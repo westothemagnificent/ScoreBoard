@@ -13,6 +13,7 @@ internal static class CommonForGodotInitializer {
         Debugger.quitFunction = (ushort errorCode) => (Engine.GetMainLoop() as SceneTree)?.Quit(errorCode);
 
 #if DEBUG
+        Debugger.print("Starting in standalone mode...");
         DotNetEnv.Env.TraversePath().Load(path: "debug.env");
 #else
         DotNetEnv.Env.TraversePath().Load(path: "app.env");

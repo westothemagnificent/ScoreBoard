@@ -62,19 +62,8 @@ public partial class ScoreBoard : Panel {
 
     // api
 
-    public void _startTeamTimer(TeamSide pTeam) {
-        switch (pTeam) {
-            case TeamSide.TEAM_1:
-                if (IsInstanceValid(team1UI)) { team1UI.startTimer(); }
-                break;
-            case TeamSide.TEAM_2:
-                if (IsInstanceValid(team2UI)) { team2UI.startTimer(); }
-                break;
-        }
-    }
-
     
-    public TimeSpan getTeamTimer(TeamSide pTeam) {
+    public TimeSpan getTeamTime(TeamSide pTeam) {
         switch (pTeam) {
             case TeamSide.TEAM_1:
                 if (IsInstanceValid(team1UI)) { return team1UI.time; }
@@ -85,28 +74,6 @@ public partial class ScoreBoard : Panel {
         }
 
         return TimeSpan.Zero;
-    }
-
-    public void _stopTeamTimer(TeamSide pTeam) {
-        switch (pTeam) {
-            case TeamSide.TEAM_1:
-                if (IsInstanceValid(team1UI)) { team1UI.stopTimer(); }
-                break;
-            case TeamSide.TEAM_2:
-                if (IsInstanceValid(team2UI)) { team2UI.stopTimer(); }
-                break;
-        }
-    }
-
-    public void _setDisplayedTeamScore(TeamSide pTeam, int pScore) {
-        switch (pTeam) {
-            case TeamSide.TEAM_1:
-                if (IsInstanceValid(team1UI)) { team1UI.score = pScore; }
-                break;
-            case TeamSide.TEAM_2:
-                if (IsInstanceValid(team2UI)) { team2UI.score = pScore; }
-                break;
-        }
     }
 
     public int getDisplayedTeamScore(TeamSide pTeam) {
@@ -123,6 +90,40 @@ public partial class ScoreBoard : Panel {
     }
 
     // functions
+
+    private void setLocalTeamScore(TeamSide pTeam, int pScore) {
+        switch (pTeam) {
+            case TeamSide.TEAM_1:
+                if (IsInstanceValid(team1UI)) { team1UI.score = pScore; }
+                break;
+            case TeamSide.TEAM_2:
+                if (IsInstanceValid(team2UI)) { team2UI.score = pScore; }
+                break;
+        }
+    }
+    
+    private void startTeamLocalTimer(TeamSide pTeam) {
+        switch (pTeam) {
+            case TeamSide.TEAM_1:
+                if (IsInstanceValid(team1UI)) { team1UI.startTimer(); }
+                break;
+            case TeamSide.TEAM_2:
+                if (IsInstanceValid(team2UI)) { team2UI.startTimer(); }
+                break;
+        }
+    }
+
+    private void stopTeamLocalTimer(TeamSide pTeam) {
+        switch (pTeam) {
+            case TeamSide.TEAM_1:
+                if (IsInstanceValid(team1UI)) { team1UI.stopTimer(); }
+                break;
+            case TeamSide.TEAM_2:
+                if (IsInstanceValid(team2UI)) { team2UI.stopTimer(); }
+                break;
+        }
+    }
+    
 
     private void updateTeam1(AllTeams pTeam) {
         if (!IsInsideTree()) { return; }
@@ -191,11 +192,13 @@ public partial class ScoreBoard : Panel {
     private void matchStarted() {
         updateTeam1(Main.team1Playing);
         updateTeam2(Main.team2Playing);
+        netStartTimer(TeamSide.TEAM_1);
+        netStartTimer(TeamSide.TEAM_2);
     }
 
     private void matchStopped() {
-        _stopTeamTimer(TeamSide.TEAM_1);
-        _stopTeamTimer(TeamSide.TEAM_2);
+        stopTeamLocalTimer(TeamSide.TEAM_1);
+        stopTeamLocalTimer(TeamSide.TEAM_2);
     }
 
     // networking
@@ -205,25 +208,60 @@ public partial class ScoreBoard : Panel {
         Main.whenMatchStopped(matchStopped);
 
         Main.FMS.whenMessagePublish("score", netUpdateScore);
-        Main.FMS.whenMessagePublish("startTime", netTimerStart);
-        Main.FMS.whenMessagePublish("stopTime", netTimerStop);
-    }
-
-    private void netTimerStart(MessageContext context) {
-        if (context.message.getPayload<TimerStartStopInfo>() is not TimerStartStopInfo timerStartStopInfo) { return; }
-
-        _startTeamTimer(timerStartStopInfo.side);
-    }
-
-    private void netTimerStop(MessageContext context) {
-        if (context.message.getPayload<TimerStartStopInfo>() is not TimerStartStopInfo timerStartStopInfo) { return; }
-
-        _stopTeamTimer(timerStartStopInfo.side);
+        Main.FMS.whenGetResponse("syncTime", netSyncTimer);
+        Main.FMS.whenMessagePublish("stopTime", netStopTimer);
     }
 
     private void netUpdateScore(MessageContext context) {
         if (context.message.getPayload<ScoreInfo>() is not ScoreInfo scoreInfo) { return; }
 
-        _setDisplayedTeamScore(scoreInfo.side, scoreInfo.score);
+        setLocalTeamScore(scoreInfo.side, scoreInfo.score);
+    }
+
+    private void netStartTimer(TeamSide pSide) {
+        Message message = Message.createGet("syncTime");
+
+        startTeamLocalTimer(pSide);
+
+        Main.FMS.message(message);
+    }
+
+
+    // FIXME: Sync time is two separate messages one for each side this means on high ping the timers can become out of sync
+    // TEAM_2 is always behind slightly no matter the ping since its sync request happens after TEAM_1
+    // This is only visuals and the FMS still has the correct times
+    // With ping under 100ms it is barely noticeable
+    private void netSyncTimer(MessageContext context) {
+        if (context.message.getPayload<TimeInfo>() is not TimeInfo timeInfo) { return; }
+
+        netStopTeamOffsetTimer(timeInfo.side, timeInfo.time);
+    }
+
+    private void netStopTimer(MessageContext context) {
+        if (context.message.getPayload<TimerStartStopInfo>() is not TimerStartStopInfo timerStartStopInfo) { return; }
+
+        stopTeamLocalTimer(timerStartStopInfo.side);
+    }
+    
+    private void netStartTeamOffsetTimer(TeamSide pTeam) {
+        switch (pTeam) {
+            case TeamSide.TEAM_1:
+                if (IsInstanceValid(team1UI)) { team1UI.netStartOffsetTimer(); }
+                break;
+            case TeamSide.TEAM_2:
+                if (IsInstanceValid(team2UI)) { team1UI.netStartOffsetTimer(); }
+                break;
+        }
+    }
+
+    private void netStopTeamOffsetTimer(TeamSide pTeam, TimeSpan pTimeAtSend) {
+        switch (pTeam) {
+            case TeamSide.TEAM_1:
+                if (IsInstanceValid(team1UI)) { team1UI.netStopOffsetTimer(pTimeAtSend); }
+                break;
+            case TeamSide.TEAM_2:
+                if (IsInstanceValid(team2UI)) { team1UI.netStopOffsetTimer(pTimeAtSend); }
+                break;
+        }
     }
 }

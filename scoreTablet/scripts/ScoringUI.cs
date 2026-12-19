@@ -139,6 +139,7 @@ public partial class ScoringUI : Control {
 
     private void tabletStarted() {
         pendingScoreDifference = 0;
+        netStartLocalTimer();
     }
 
     private void tabletStopped() {
@@ -175,7 +176,6 @@ public partial class ScoringUI : Control {
 
         Main.FMS.whenMessagePublish("scoreReplace", netScoreOverride);
 
-        Main.FMS.whenMessagePublish("startTime", netStartLocalTimer);
         Main.FMS.whenGetResponse("syncTime", netSyncLocalTimer);
     }
 
@@ -216,7 +216,7 @@ public partial class ScoringUI : Control {
 
     private System.Diagnostics.Stopwatch _netSyncTimer = new();
 
-    private void netStartLocalTimer(MessageContext context) {
+    private void netStartLocalTimer() {
         if (!Main.isTabletActive) { return; }
 
         startLocalTimer();
@@ -225,7 +225,7 @@ public partial class ScoringUI : Control {
 
         netTimerOffset = TimeSpan.Zero;
         _netSyncTimer.Restart();
-        context.thisConnection.message(message);
+        Main.FMS.message(message);
     }
 
     private void netSyncLocalTimer(MessageContext context) {
