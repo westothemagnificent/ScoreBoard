@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://ddcyhu2t8gfve"]
+
+[ext_resource type="PackedScene" uid="uid://coiojkyvoitsj" path="res://addons/MissionToMarsCommonGodot/scenes/fieldNotifications/field_notification_base.tscn" id="1_4x4es"]
+[ext_resource type="Texture2D" uid="uid://b6nr6vxid5rig" path="res://addons/MissionToMarsCommonGodot/assets/icons/field_icon_white_safe.svg" id="2_xs8fr"]
+
+[node name="fieldReset" unique_id=1450102138 instance=ExtResource("1_4x4es")]
+screenTime = 11.999999999999964
+
+[node name="header" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="0" unique_id=1987038602]
+text = "Field Reset"
+
+[node name="moreInfo" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="1" unique_id=243775676]
+text = "Personnel may now enter the field. Next drivers: 
+grab your controller and leave it in your driver station."
+
+[node name="mainIcon" parent="vbox/mainIconWrapper" parent_id_path=PackedInt32Array(1725863502) index="0" unique_id=1681022319]
+texture = ExtResource("2_xs8fr")
+
+[node name="color" parent="." index="1" unique_id=1853137629]
+color = Color(0, 0.7, 0.19833331, 1)

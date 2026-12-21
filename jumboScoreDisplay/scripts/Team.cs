@@ -39,6 +39,8 @@ public partial class Team : PanelContainer {
     private Label scoreLabel;
     private Label timerLabel;
 
+    private AnimationPlayer timerAnimations;
+
     
     // godot functions
     
@@ -48,6 +50,8 @@ public partial class Team : PanelContainer {
         teamNameLabel = GetNode<Label>("%teamName");
         scoreLabel = GetNode<Label>("%score");
         timerLabel = GetNode<Label>("%timerDisplay");
+
+        timerAnimations = GetNode<Control>("%timerWrapper").GetNode<AnimationPlayer>("timerIcon/anim");
 
         teamNameLabel.Text = name;
 
@@ -67,11 +71,15 @@ public partial class Team : PanelContainer {
     // api
 
     public void startTimer() {
+        bool wasRunning = timer.IsRunning;
         timer.Restart();
+        if (!wasRunning) { timerAnimations.Play("timerStart"); }
     }
 
     public void stopTimer() {
+        bool wasRunning = timer.IsRunning;
         timer.Stop();
+        if (wasRunning) { timerAnimations.Play("timerStop"); }
     }
 
     // HACK: This is a UI class that supports some networking operations

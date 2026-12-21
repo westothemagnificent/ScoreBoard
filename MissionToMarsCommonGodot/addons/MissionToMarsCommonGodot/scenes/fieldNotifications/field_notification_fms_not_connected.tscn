@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://buub883da568w"]
+
+[ext_resource type="PackedScene" uid="uid://coiojkyvoitsj" path="res://scenes/fieldNotifications/field_notification_base.tscn" id="1_ycm6c"]
+
+[node name="FMSNotConnected" unique_id=1450102138 instance=ExtResource("1_ycm6c")]
+
+[node name="header" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="0" unique_id=1987038602]
+text = "FMS Not Connected"
+
+[node name="moreInfo" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="1" unique_id=243775676]
+text = "Waiting for FMS to connect..."
+
+[node name="color" parent="." index="1" unique_id=1853137629]
+color = Color(0, 0, 0, 1)

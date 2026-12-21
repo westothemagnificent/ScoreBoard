@@ -2,8 +2,46 @@
 
 [ext_resource type="Theme" uid="uid://dtt5m3uqnovk5" path="res://assets/score_banner_theme.tres" id="1_wcrpl"]
 [ext_resource type="Script" uid="uid://buo7lk7t1hkfb" path="res://scripts/ScoreBoard.cs" id="2_2c4ns"]
+[ext_resource type="Texture2D" uid="uid://gydrgq8km1dr" path="res://assets/icons/bell.svg" id="3_2c4ns"]
+[ext_resource type="Texture2D" uid="uid://b4xm17f1ju74f" path="res://assets/icons/belStriker.svg" id="4_dvfkj"]
 [ext_resource type="Script" uid="uid://8fbbmsgnu3nh" path="res://scripts/MatchFeedInitializer.cs" id="4_qnge1"]
 [ext_resource type="Texture2D" uid="uid://cukl6s3imdo7m" path="res://assets/test_card.png" id="4_t8f0e"]
+
+[sub_resource type="Animation" id="Animation_2c4ns"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("striker:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="Animation" id="Animation_dvfkj"]
+resource_name = "bellRing"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("striker:rotation")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.13333334, 0.2, 0.26666668),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 0.10471976, -0.10471975511965978, 0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_qlyxc"]
+_data = {
+&"RESET": SubResource("Animation_2c4ns"),
+&"bellRing": SubResource("Animation_dvfkj")
+}
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t8f0e"]
 content_margin_left = 0.0
@@ -68,6 +106,7 @@ layout_mode = 2
 theme_override_constants/separation = 0
 
 [node name="vsSeperator" type="PanelContainer" parent="vbox/scoreBanner/teamsBanner" unique_id=260879779]
+custom_minimum_size = Vector2(0, 79)
 layout_mode = 2
 theme_type_variation = &"vsSeperatorBG"
 
@@ -76,10 +115,37 @@ layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_right = 10
 
-[node name="text" type="Label" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin" unique_id=621930138]
+[node name="VBoxContainer" type="VBoxContainer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin" unique_id=1802489576]
+layout_mode = 2
+
+[node name="text" type="Label" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/VBoxContainer" unique_id=621930138]
 layout_mode = 2
 theme_type_variation = &"vsSeperatorText"
 text = "VS"
+horizontal_alignment = 1
+
+[node name="bell" type="TextureRect" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/VBoxContainer" unique_id=578657904]
+layout_mode = 2
+texture = ExtResource("3_2c4ns")
+
+[node name="striker" type="TextureRect" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/VBoxContainer/bell" unique_id=1041309424]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 39.999996
+offset_top = 26.0
+offset_right = 21.0
+offset_bottom = 9.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset_ratio = Vector2(0.5, 0.5)
+texture = ExtResource("4_dvfkj")
+expand_mode = 1
+stretch_mode = 2
+
+[node name="anim" type="AnimationPlayer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/VBoxContainer/bell" unique_id=1829784109]
+libraries/ = SubResource("AnimationLibrary_qlyxc")
 
 [node name="margin" type="MarginContainer" parent="vbox" unique_id=153560062]
 layout_mode = 2

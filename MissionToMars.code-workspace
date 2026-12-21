@@ -1,18 +1,21 @@
 {
 	"folders": [
-		{
-			"path": "jumboScoreDisplay"
-		},
-		{
-			"path": "MissionToMarsCommon"
-		},
-		{
-			"path": "scoreTablet"
-		},
-		{
-			"path": "fms"
-		}
-	],
+        {
+            "path": "jumboScoreDisplay"
+        },
+        {
+            "path": "MissionToMarsCommon"
+        },
+        {
+            "path": "scoreTablet"
+        },
+        {
+            "path": "fms"
+        },
+        {
+            "path": "MissionToMarsCommonGodot"
+        }
+    ],
     "settings": {
         "cSpell.words": [
             "Networkable",

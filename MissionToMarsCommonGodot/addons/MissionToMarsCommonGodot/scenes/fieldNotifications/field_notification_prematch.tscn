@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://h5ckxeu54wht"]
+
+[ext_resource type="PackedScene" uid="uid://coiojkyvoitsj" path="res://addons/MissionToMarsCommonGodot/scenes/fieldNotifications/field_notification_base.tscn" id="1_wn7j3"]
+[ext_resource type="Texture2D" uid="uid://n4ak67nfsv5e" path="res://addons/MissionToMarsCommonGodot/assets/icons/field_icon_white_unsafe.svg" id="2_qc7ge"]
+
+[node name="prematch" unique_id=1450102138 instance=ExtResource("1_wn7j3")]
+priority = 1
+screenTime = 11.999999999999964
+
+[node name="header" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="0" unique_id=1987038602]
+text = "Match Is About to Start"
+
+[node name="moreInfo" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="1" unique_id=243775676]
+text = "Exit the field.
+Drivers behind the line."
+
+[node name="mainIcon" parent="vbox/mainIconWrapper" parent_id_path=PackedInt32Array(1725863502) index="0" unique_id=1681022319]
+texture = ExtResource("2_qc7ge")
+
+[node name="color" parent="." index="1" unique_id=1853137629]
+color = Color(1, 0.53333336, 0, 1)

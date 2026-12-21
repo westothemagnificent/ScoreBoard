@@ -173,7 +173,7 @@ public partial class Main : Control {
         }
         );
 
-        FMS.whenConnectionLost(() => tabletActiveCts.Cancel());
+        FMS.whenConnectionLost(() => stopTablet());
 
         FMS.whenMessagePublish("matchInfo", netUpdateMatchInfo);
     }

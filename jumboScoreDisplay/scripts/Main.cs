@@ -1,8 +1,6 @@
 using Godot;
 using MissionToMarsCommon;
-using System;
-using System.Net;
-using System.Net.Sockets;
+using MissionToMarsCommonGodot;
 using System.Threading;
 
 namespace ScoreBroad;
@@ -12,6 +10,9 @@ public partial class Main : Control {
     // vars
     
     public static NetworkConnection FMS {get; private set;}
+
+    public static FieldNotificationViewer fieldNotificationViewer {get; private set;}
+    private static FieldNotification FMSNotConnectedNotificationTempRef;
 
     public static AllTeams team1Playing {get; private set;}
     public static AllTeams team2Playing {get; private set;}
@@ -24,10 +25,13 @@ public partial class Main : Control {
     private static event MatchStartedEvent matchStartedEvent;
     private static event MatchStoppedEvent matchStoppedEvent;
 
+
     // godot functions
 
     public override void _EnterTree() {
         NetworkObjectManager.warmUp();
+
+        fieldNotificationViewer = GetNode<FieldNotificationViewer>("fieldNotifications");
 
 #if DEBUG
         Window window = GetWindow();
@@ -42,6 +46,9 @@ public partial class Main : Control {
             NetworkConstants.FMS_PORT_JSD,
             pLocalPort:NetworkConstants.JSD_PORT
         );
+
+        FMSNotConnectedNotificationTempRef =
+            fieldNotificationViewer.pushNotification(FieldNotifications.FMSNotConnected);
     }
 
     public override void _Ready() {
@@ -79,7 +86,7 @@ public partial class Main : Control {
         Debugger.print($"Match started: {team1Playing} VS {team2Playing}");
     }
 
-    public static void stopMatch() {
+    public static void stopMatch(bool wasInterrupted) {
         if (!isMatchActive) {
             Debugger.print("Match is not active", pErrorLevel:Debugger.ErrorLevel.WARNING);
             return;
@@ -87,9 +94,21 @@ public partial class Main : Control {
 
         Debugger.print("Stopping match...");
 
+        if (wasInterrupted) {
+            Debugger.print("Match was interrupted!", pErrorLevel:Debugger.ErrorLevel.WARNING);
+        }
+
         matchActiveCts.Cancel();
 
         matchStoppedEvent?.Invoke();
+
+        if (wasInterrupted) {
+            fieldNotificationViewer.pushNotification(FieldNotifications.matchInterruptedAndStopped);
+        }
+        else {
+            // FIXME: Add small delay before showing this so that the people can still see end of match visuals
+            fieldNotificationViewer.pushNotification(FieldNotifications.matchOver);
+        }
         
         Debugger.print("Match stopped");
     }
@@ -117,6 +136,8 @@ public partial class Main : Control {
         (bool pFirstConnection) => {
             if (pFirstConnection) {
                 Debugger.print("Hello, FMS");
+                fieldNotificationViewer.cancelNotification(FMSNotConnectedNotificationTempRef);
+                FMSNotConnectedNotificationTempRef = null;
             }
             else {
                 Debugger.print("Welcome back, FMS");
@@ -124,7 +145,12 @@ public partial class Main : Control {
         }
         );
 
-        FMS.whenConnectionLost(() => matchActiveCts.Cancel());
+        FMS.whenConnectionLost(
+            () => {
+                stopMatch(wasInterrupted:true);
+                fieldNotificationViewer.pushNotification(FieldNotifications.FMSConnectionLostMatchInterrupted);
+            }
+        );
 
         FMS.whenMessagePublish("matchInfo", netUpdateMatchInfo);
     }
@@ -137,7 +163,7 @@ public partial class Main : Control {
             startMatch(matchInfo.team1Playing, matchInfo.team2Playing);
         }
         else {
-            stopMatch();
+            stopMatch(wasInterrupted:matchInfo.wasMatchInterrupted);
         }
     }
 }

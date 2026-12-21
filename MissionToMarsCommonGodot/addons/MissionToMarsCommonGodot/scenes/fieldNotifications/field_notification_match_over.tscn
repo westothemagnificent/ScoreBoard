@@ -1,0 +1,33 @@
+[gd_scene format=3 uid="uid://k2n4x8i34rfq"]
+
+[ext_resource type="PackedScene" uid="uid://coiojkyvoitsj" path="res://addons/MissionToMarsCommonGodot/scenes/fieldNotifications/field_notification_base.tscn" id="1_42g87"]
+[ext_resource type="Texture2D" uid="uid://fgh061edt823" path="res://addons/MissionToMarsCommonGodot/assets/icons/controller.svg" id="2_cgywd"]
+[ext_resource type="Texture2D" uid="uid://n4ak67nfsv5e" path="res://addons/MissionToMarsCommonGodot/assets/icons/field_icon_white_unsafe.svg" id="2_enfdo"]
+[ext_resource type="Texture2D" uid="uid://dhovkac3w7oim" path="res://addons/MissionToMarsCommonGodot/assets/icons/arrow.svg" id="3_lrin2"]
+
+[node name="matchOver" unique_id=1450102138 instance=ExtResource("1_42g87")]
+priority = 5
+screenTime = 7.999999999999976
+
+[node name="header" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="0" unique_id=1987038602]
+text = "Match Over"
+
+[node name="moreInfo" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="1" unique_id=243775676]
+text = "Put down your controllers, turn them off, and put them back"
+
+[node name="controller" type="TextureRect" parent="vbox/otherIconsHBox" parent_id_path=PackedInt32Array(546681658) index="0" unique_id=428736424]
+layout_mode = 2
+texture = ExtResource("2_cgywd")
+stretch_mode = 5
+
+[node name="arrow" type="TextureRect" parent="vbox/otherIconsHBox" parent_id_path=PackedInt32Array(546681658) index="1" unique_id=923361859]
+layout_mode = 2
+texture = ExtResource("3_lrin2")
+stretch_mode = 5
+flip_v = true
+
+[node name="mainIcon" parent="vbox/mainIconWrapper" parent_id_path=PackedInt32Array(1725863502) index="0" unique_id=1681022319]
+texture = ExtResource("2_enfdo")
+
+[node name="color" parent="." index="1" unique_id=1853137629]
+color = Color(0.0333333, 0, 1, 1)

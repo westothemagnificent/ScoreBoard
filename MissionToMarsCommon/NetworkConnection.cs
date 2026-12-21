@@ -363,16 +363,16 @@ public class NetworkConnection : IAsyncDisposable {
                 catch (SocketException) {
                     // Can happen
                 }
+                finally {
+                    syncContext.Send(
+                        _ => {
+                            connectionLostEvent?.Invoke();
+                        },
+                        null
+                    );
+                }
             }
             
-            if (!firstConnectionFlag) {
-                syncContext.Send(
-                    _ => {
-                        connectionLostEvent?.Invoke();
-                    },
-                    null
-                );
-            }
             
             // Reconnection handling
 

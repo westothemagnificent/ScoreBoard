@@ -11,10 +11,9 @@ public partial class ExitProgramCommand {
 
     // running
 
-    public static int run(ExitProgramCommand opts) {
-        FMSMain.stopMatch();
-        Debugger.exit();
-
+    public static async Task<int> run(ExitProgramCommand opts) {
+        await FMSMain._shutdown();
+        
         return 0;
     }
 }

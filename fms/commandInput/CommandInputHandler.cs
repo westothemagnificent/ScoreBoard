@@ -18,7 +18,7 @@ public static class CommandInputHandler {
     private static System.Diagnostics.Process process;
 
     static CommandInputHandler() {
-        AppDomain.CurrentDomain.ProcessExit += (object o, EventArgs args) => stop();
+        AppDomain.CurrentDomain.ProcessExit += async (object o, EventArgs args) => await stop();
     }
 
     // api
@@ -35,7 +35,7 @@ public static class CommandInputHandler {
         terminateProcess();
         lifetimeCts.Cancel();
 
-        await commandInputTask;
+        await commandInputTask.AllowCanceled();
 
         Interlocked.Exchange(ref started, 0);
     }
@@ -107,8 +107,6 @@ public static class CommandInputHandler {
 
         await pipe.WaitForConnectionAsync(pToken);
 
-        Debugger.print("FMSCommandInputProcess waiting...", pErrorLevel:Debugger.ErrorLevel.INFO);
-
         return pipe;
     }
 
@@ -128,9 +126,9 @@ public static class CommandInputHandler {
             handleCommand(input);
         }
 
-        Debugger.print("FMSCommandInputProcess stopped", pErrorLevel:Debugger.ErrorLevel.WARNING);
-        
         await pipe.DisposeAsync();
+        
+        Debugger.print("FMSCommandInputProcess stopped", pErrorLevel:Debugger.ErrorLevel.WARNING);
     }
 
     private static void handleCommand(string input) {
@@ -145,20 +143,26 @@ public static class CommandInputHandler {
             ScoreCommand,
             GetTimeCommand
         >(args).MapResult(
+            
+            ///////////////////////////////////////////////////////////////////////////////////////////////////
+
             (ExitProgramCommand cmd) => ExitProgramCommand.run(cmd),
-            (MatchCommand cmd) => MatchCommand.run(cmd),
-            (ScoreCommand cmd) => ScoreCommand.run(cmd),
-            (GetTimeCommand cmd) => GetTimeCommand.run(cmd),
+            // These commands must return a task FromResult wraps a normal value to a task
+            (MatchCommand cmd) => Task.FromResult(MatchCommand.run(cmd)),
+            (ScoreCommand cmd) => Task.FromResult(ScoreCommand.run(cmd)),
+            (GetTimeCommand cmd) => Task.FromResult(GetTimeCommand.run(cmd)),
             (IEnumerable<Error> errs) => {
                 handleParseError(errs);
-                return 1;
+                return Task.FromResult(1);
             }
+
+            ///////////////////////////////////////////////////////////////////////////////////////////////////
         );
 
     }
 
     private static void handleParseError(IEnumerable<Error> errs) {
-        Debugger.printError($"Command parsing failed due to {errs.Count()} error(s) above");
+        Debugger.printError($"Command parsing failed due to {errs.Count()} error(s) above", pCallerInfoMode:Debugger.CallerInfoMode.NONE);
     }
 
     private static void terminateProcess() {

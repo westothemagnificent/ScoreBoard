@@ -1,0 +1,32 @@
+[gd_scene format=3 uid="uid://dtx2yewvaomcm"]
+
+[ext_resource type="PackedScene" uid="uid://coiojkyvoitsj" path="res://scenes/fieldNotifications/field_notification_base.tscn" id="1_r6q3y"]
+[ext_resource type="Texture2D" uid="uid://fgh061edt823" path="res://assets/icons/controller.svg" id="2_hu8da"]
+[ext_resource type="Texture2D" uid="uid://n4ak67nfsv5e" path="res://assets/icons/field_icon_white_unsafe.svg" id="2_lbatp"]
+[ext_resource type="Texture2D" uid="uid://dhovkac3w7oim" path="res://assets/icons/arrow.svg" id="3_5ns07"]
+
+[node name="FMSConnectionLostMatchInterrupted" unique_id=1450102138 instance=ExtResource("1_r6q3y")]
+
+[node name="header" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="0" unique_id=1987038602]
+text = "FMS Connection Lost"
+
+[node name="moreInfo" parent="vbox" parent_id_path=PackedInt32Array(355393531) index="1" unique_id=243775676]
+text = "Match has stopped. Put down your controllers.
+Field is unsafe at this time."
+
+[node name="controller" type="TextureRect" parent="vbox/otherIconsHBox" parent_id_path=PackedInt32Array(546681658) index="0" unique_id=763512753]
+layout_mode = 2
+texture = ExtResource("2_hu8da")
+stretch_mode = 5
+
+[node name="arrow" type="TextureRect" parent="vbox/otherIconsHBox" parent_id_path=PackedInt32Array(546681658) index="1" unique_id=1859784587]
+layout_mode = 2
+texture = ExtResource("3_5ns07")
+stretch_mode = 5
+flip_v = true
+
+[node name="mainIcon" parent="vbox/mainIconWrapper" parent_id_path=PackedInt32Array(1725863502) index="0" unique_id=1681022319]
+texture = ExtResource("2_lbatp")
+
+[node name="color" parent="." index="1" unique_id=1853137629]
+color = Color(0.2, 0.2, 0.2, 1)

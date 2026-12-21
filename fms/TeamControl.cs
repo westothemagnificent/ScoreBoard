@@ -125,11 +125,9 @@ public class TeamControl {
         Debugger.print($"{side} updated score to {score}");
     }
 
-    // After the match warns FMS that this tablet has a pending score.
+    // Warns FMS that this tablet has a pending score.
     // That was not sent by the tablet operator before the match ended
     private void netPendingScoreWarn(MessageContext context) {
-        if (FMSMain.isMatchActive) { return; }
-
         if (context.message.getPayload<ScoreInfo>() is not ScoreInfo scoreInfo) { return; }
 
         int pendingScoreDifference = scoreInfo.score;
@@ -137,9 +135,9 @@ public class TeamControl {
         if (pendingScoreDifference == 0) { return; }
 
         Debugger.print(
-            $@"{side} had a pending score difference of {pendingScoreDifference}.
-            Which would change the total score to {score + pendingScoreDifference}.
-            Ask the tablet operator what the intended operation was.",
+            $"{side} had a pending score difference of {pendingScoreDifference}." +
+            $"Which would change the total score to {score + pendingScoreDifference}." +
+            "Ask the tablet operator what the intended operation was.",
             pErrorLevel:Debugger.ErrorLevel.WARNING
         );
     }

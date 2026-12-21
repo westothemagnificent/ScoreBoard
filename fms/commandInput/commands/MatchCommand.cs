@@ -24,24 +24,24 @@ public partial class MatchCommand {
     
         switch (opts.action) {
             case "start":
-                if (opts.team1.HasValue || opts.team2.HasValue) {
+                if (opts.team1.HasValue && opts.team2.HasValue) {
                     FMSMain.startMatch(opts.team1.Value, opts.team2.Value);
                 }
                 else {
                     Debugger.print("Invalid match action defaulting to stop for safety...", pErrorLevel:Debugger.ErrorLevel.WARNING);
-                    FMSMain.stopMatch();
+                    FMSMain.stopMatch(wasInterrupted:true);
                     return 1;
                 }
                 
                 break;
 
             case "stop":
-                FMSMain.stopMatch();
+                FMSMain.stopMatch(wasInterrupted:true);
                 break;
 
             default:
                 Debugger.print("Invalid match action defaulting to stop for safety...", pErrorLevel:Debugger.ErrorLevel.WARNING);
-                FMSMain.stopMatch();
+                FMSMain.stopMatch(wasInterrupted:true);
                 return 1;
         }
 

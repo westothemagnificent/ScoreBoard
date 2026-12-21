@@ -4,6 +4,10 @@
 [ext_resource type="Script" uid="uid://u3jb66nep2ad" path="res://scripts/Main.cs" id="2_jyhfs"]
 [ext_resource type="PackedScene" uid="uid://ddpqhln1mh0eq" path="res://scenes/scoring_ui.tscn" id="4_jyhfs"]
 
+[sub_resource type="ButtonGroup" id="ButtonGroup_sugp2"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_jyhfs"]
+
 [node name="Main" type="Control" unique_id=1998610726]
 layout_mode = 3
 anchors_preset = 15
@@ -30,6 +34,8 @@ theme_override_constants/margin_bottom = 16
 
 [node name="scoringUI" parent="margin" unique_id=1744981295 instance=ExtResource("4_jyhfs")]
 layout_mode = 2
+scoreButtonGroup = SubResource("ButtonGroup_sugp2")
+commandButtonGroup = SubResource("ButtonGroup_jyhfs")
 
 [node name="bg" type="ColorRect" parent="." unique_id=1406484823]
 z_index = -1

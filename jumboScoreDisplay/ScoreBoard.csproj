@@ -18,7 +18,18 @@
     <Target Name="CopyEnvToProjectRoot2" BeforeTargets="Build">
         <Copy SourceFiles="..\MissionToMarsCommon\debug.env" DestinationFolder="$(MSBuildProjectDirectory)" SkipUnchangedFiles="false" />
     </Target>
-    
+
+    <Target Name="UpdateCommonGodotAddon" BeforeTargets="CoreCompile">
+        <ItemGroup>
+            <CommonAddonFiles Include="..\MissionToMarsCommonGodot\addons\MissionToMarsCommonGodot\**\*.*" />
+        </ItemGroup>
+
+        <Copy
+            SourceFiles="@(CommonAddonFiles)"
+            DestinationFiles="@(CommonAddonFiles->'$(MSBuildProjectDirectory)\addons\MissionToMarsCommonGodot\%(RecursiveDir)%(Filename)%(Extension)')"
+            SkipUnchangedFiles="true" />
+    </Target>
+
     <PropertyGroup>
         <Configurations>Debug;ExportDebug;ExportRelease;</Configurations>
     </PropertyGroup>

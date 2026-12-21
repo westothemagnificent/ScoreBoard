@@ -1,4 +1,5 @@
-﻿using MissionToMarsCommon;
+﻿using System.Threading.Tasks;
+using MissionToMarsCommon;
 using Nito.AsyncEx;
 
 namespace FMS;
@@ -47,7 +48,6 @@ public class FMSMain {
 
         connectToDevices();
 
-        
         JSD.whenConnected((bool pFirstConnection) => {
             if (pFirstConnection ) {
                 Debugger.print("Hello, JSD");
@@ -91,7 +91,8 @@ public class FMSMain {
         
         await Task.Delay(Timeout.Infinite);
 
-        await CommandInputHandler.stop();
+        // Just in case ;)
+        await _shutdown();
     }
 
     // api
@@ -126,7 +127,7 @@ public class FMSMain {
 
         Message matchInfoMessage = Message.createPublish(
             "matchInfo",
-            new MatchInfo(pTeam1Playing, pTeam2Playing, true)
+            new MatchInfo(pTeam1Playing, pTeam2Playing, true, wasMatchInterrupted:false)
         );
 
         TB1.message(matchInfoMessage);
@@ -139,7 +140,7 @@ public class FMSMain {
         Debugger.printFancyBanner($"Match started: {team1Playing} VS {team2Playing}");
     }
 
-    public static void stopMatch() {
+    public static void stopMatch(bool wasInterrupted) {
         if (!isMatchActive) {
             Debugger.print("No match to stop", pErrorLevel:Debugger.ErrorLevel.WARNING);
             return;
@@ -148,9 +149,13 @@ public class FMSMain {
         Debugger.print("Stopping match...");
         matchCts.Cancel();
 
+        if (wasInterrupted) {
+            Debugger.print("Match was interrupted!", pErrorLevel:Debugger.ErrorLevel.WARNING);
+        }
+
         Message matchInfoMessage = Message.createPublish(
             "matchInfo",
-            new MatchInfo(team1Playing, team2Playing, false)
+            new MatchInfo(team1Playing, team2Playing, false, wasMatchInterrupted:wasInterrupted)
         );
 
         TB1.message(matchInfoMessage);
@@ -248,7 +253,7 @@ public class FMSMain {
 
         if (team1.isTabletDisabled && team2.isTabletDisabled) {
             Debugger.print("Match stopped normally by both tablet operators!", pErrorLevel:Debugger.ErrorLevel.GOOD);
-            stopMatch();
+            stopMatch(wasInterrupted:false);
         }
     }
 
@@ -279,7 +284,25 @@ public class FMSMain {
 
     private static void handleConnectionLost(NetworkConnection pDeviceLost) {
         Debugger.print($"An device connection was lost ({pDeviceLost.ipEndPoint})");
-        stopMatch();
+        stopMatch(wasInterrupted:true);
     }
 
+    // SHUTS DOWN ENTRE PROGRAM SAFELY ONLY USED BY EXIT PROGRAM COMMAND AND THIS CLASS
+    public static async Task _shutdown() {
+        Debugger.printFancyBanner("FMS Shutdown");
+
+        stopMatch(wasInterrupted:true);
+
+        await CommandInputHandler.stop();
+
+        Debugger.print("Shutting down connections...");
+
+        await JSD.DisposeAsync();
+        await TB1.DisposeAsync();
+        await TB2.DisposeAsync();
+
+        Debugger.print("Shut down complete", pErrorLevel:Debugger.ErrorLevel.GOOD);
+
+        Debugger.exit();
+    }
 }
