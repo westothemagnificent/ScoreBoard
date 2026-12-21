@@ -232,6 +232,7 @@ stretch_mode = 5
 
 [node name="anim" type="AnimationPlayer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/vbox/group/bell" unique_id=1829784109]
 libraries/ = SubResource("AnimationLibrary_qlyxc")
+autoplay = &"RESET"
 
 [node name="sound" type="AudioStreamPlayer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/vbox/group/bell" unique_id=1710718885]
 
