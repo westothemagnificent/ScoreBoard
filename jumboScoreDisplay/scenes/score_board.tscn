@@ -6,35 +6,110 @@
 [ext_resource type="Texture2D" uid="uid://b4xm17f1ju74f" path="res://assets/icons/belStriker.svg" id="4_dvfkj"]
 [ext_resource type="Script" uid="uid://8fbbmsgnu3nh" path="res://scripts/MatchFeedInitializer.cs" id="4_qnge1"]
 [ext_resource type="Texture2D" uid="uid://cukl6s3imdo7m" path="res://assets/test_card.png" id="4_t8f0e"]
+[ext_resource type="AudioStream" uid="uid://yn5g8w5pyt07" path="res://assets/sounds/MissionToMarsMatchStart.wav" id="5_dvfkj"]
 
 [sub_resource type="Animation" id="Animation_2c4ns"]
 length = 0.001
-tracks/0/type = "value"
+tracks/0/type = "bezier"
 tracks/0/imported = false
 tracks/0/enabled = true
 tracks/0/path = NodePath("striker:rotation")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
+"handle_modes": PackedInt32Array(0),
+"points": PackedFloat32Array(0, -0.25, 0, 0.25, 0),
+"times": PackedFloat32Array(0)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("striker:rotation_degrees")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0),
+"points": PackedFloat32Array(0, -0.25, 0, 0.25, 0),
+"times": PackedFloat32Array(0)
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("..:self_modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 0,
-"values": [0.0]
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("../../text:size_flags_vertical")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [6]
 }
 
 [sub_resource type="Animation" id="Animation_dvfkj"]
 resource_name = "bellRing"
-tracks/0/type = "value"
+length = 3.0
+step = 0.0167
+tracks/0/type = "bezier"
 tracks/0/imported = false
 tracks/0/enabled = true
 tracks/0/path = NodePath("striker:rotation")
-tracks/0/interp = 2
+tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.13333334, 0.2, 0.26666668),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 0),
+"points": PackedFloat32Array(0, -0.25, 0, 0.033333335, 0.0011412187, 0.017562553, -0.011111112, -0.025036512, 0.016666668, 0.037554767, 0.4280959, -0.03333333, -0.009852797, 0.040637422, 0.012011767, -0.39953935, -0.0038345153, 0.040766418, 0.0033981204, -0.03612691, -0.48164603, -0.0056623924, 0, 0.01565, 0, -0.3634124, -0.0047152643, -0.03347106, 0.009716153, 0.06896961, 0.4379487, -0.03333333, -0.009852797, 0.06417087, 0.026274145, -0.3601281, -0.028772473, 0.08539094, 0.0143, -0.03613, -0.44223478, -0.05871564, -0.009852797, 0.01565, 0.00145, -0.37983373, -0.0047152643, -0.03347106, 0.036781073, 0.0656853, 0.35912633, -0.03333333, -0.009852797, 0.040637422, 0.012011767, -0.36998096, -0.028141141, 0.08210668, 0.014500794, -0.042308595, -0.48821455, -0.0056623924, 0, 0.01565, 0, 0.24417697, -0.30643916, -0.049264, 0.033333335, 0.0011412187),
+"times": PackedFloat32Array(0, 0.037832357, 0.072171934, 0.15464929, 0.17231503, 0.20564833, 0.49731216, 0.629428, 0.72565085, 0.79477006, 1.0489712, 1.1550677, 1.230549, 1.8376744)
+}
+tracks/1/type = "audio"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("sound")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("5_dvfkj")
+}],
+"times": PackedFloat32Array(-1.4901161e-08)
+}
+tracks/1/use_blend = true
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("..:self_modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(-0.0021763071, 1.9802965, 2.6418889),
+"transitions": PackedFloat32Array(1, 1, 1),
 "update": 0,
-"values": [0.0, 0.10471976, -0.10471975511965978, 0.0]
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("../../text:size_flags_vertical")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 2.6345935, 2.900101),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [4, 4, 6]
 }
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_qlyxc"]
@@ -115,37 +190,50 @@ layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_right = 10
 
-[node name="VBoxContainer" type="VBoxContainer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin" unique_id=1802489576]
+[node name="vbox" type="VBoxContainer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin" unique_id=1802489576]
+custom_minimum_size = Vector2(32, 0)
 layout_mode = 2
 
-[node name="text" type="Label" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/VBoxContainer" unique_id=621930138]
+[node name="text" type="Label" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/vbox" unique_id=621930138]
 layout_mode = 2
+size_flags_vertical = 6
 theme_type_variation = &"vsSeperatorText"
 text = "VS"
 horizontal_alignment = 1
 
-[node name="bell" type="TextureRect" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/VBoxContainer" unique_id=578657904]
-layout_mode = 2
-texture = ExtResource("3_2c4ns")
+[node name="group" type="CanvasGroup" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/vbox" unique_id=795820878]
+self_modulate = Color(1, 1, 1, 0)
 
-[node name="striker" type="TextureRect" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/VBoxContainer/bell" unique_id=1041309424]
+[node name="bell" type="TextureRect" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/vbox/group" unique_id=578657904]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+offset_top = 38.0
+offset_right = 32.0
+offset_bottom = 76.28571
+texture = ExtResource("3_2c4ns")
+expand_mode = 5
+stretch_mode = 5
+
+[node name="striker" type="TextureRect" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/vbox/group/bell" unique_id=1041309424]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 39.999996
-offset_top = 26.0
-offset_right = 21.0
-offset_bottom = 9.0
+offset_left = 24.0
+offset_top = 2.0
+offset_right = 5.000004
+offset_bottom = 11.666664
 grow_horizontal = 2
 grow_vertical = 2
 pivot_offset_ratio = Vector2(0.5, 0.5)
 texture = ExtResource("4_dvfkj")
-expand_mode = 1
-stretch_mode = 2
+expand_mode = 5
+stretch_mode = 5
 
-[node name="anim" type="AnimationPlayer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/VBoxContainer/bell" unique_id=1829784109]
+[node name="anim" type="AnimationPlayer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/vbox/group/bell" unique_id=1829784109]
 libraries/ = SubResource("AnimationLibrary_qlyxc")
+
+[node name="sound" type="AudioStreamPlayer" parent="vbox/scoreBanner/teamsBanner/vsSeperator/margin/vbox/group/bell" unique_id=1710718885]
 
 [node name="margin" type="MarginContainer" parent="vbox" unique_id=153560062]
 layout_mode = 2

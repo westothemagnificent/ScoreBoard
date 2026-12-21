@@ -1,6 +1,7 @@
 using Godot;
 using MissionToMarsCommon;
 using System;
+using System.Collections.Generic;
 
 namespace ScoreBroad;
 
@@ -33,6 +34,7 @@ public partial class ScoreBoard : Panel {
     // nodes
 
     private HBoxContainer teamsBanner;
+    private AnimationPlayer bellAnimation;
 
     private Team team1UI;
 
@@ -53,6 +55,8 @@ public partial class ScoreBoard : Panel {
         teamSaturnScene = ResourceLoader.Load<PackedScene>("res://scenes/team_saturn.tscn");
 
         teamsBanner = GetNode<HBoxContainer>("%teamsBanner");
+
+        bellAnimation = GetNode<Control>("%bell").GetNode<AnimationPlayer>("anim");
 
         updateTeam1(team1);
         updateTeam2(team2);
@@ -190,15 +194,21 @@ public partial class ScoreBoard : Panel {
     }
 
     private void matchStarted() {
+        // NOTE: This UI has to come first other UI stuff goes after starting timers
         updateTeam1(Main.team1Playing);
         updateTeam2(Main.team2Playing);
+
         netStartTimer(TeamSide.TEAM_1);
         netStartTimer(TeamSide.TEAM_2);
+
+        bellAnimation.Play("bellRing");
     }
 
     private void matchStopped() {
         stopTeamLocalTimer(TeamSide.TEAM_1);
         stopTeamLocalTimer(TeamSide.TEAM_2);
+
+        bellAnimation.Play("RESET");
     }
 
     // networking

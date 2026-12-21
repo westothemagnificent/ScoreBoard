@@ -135,9 +135,9 @@ public class TeamControl {
         if (pendingScoreDifference == 0) { return; }
 
         Debugger.print(
-            $"{side} had a pending score difference of {pendingScoreDifference}." +
-            $"Which would change the total score to {score + pendingScoreDifference}." +
-            "Ask the tablet operator what the intended operation was.",
+            $"{side} had a pending score difference of {pendingScoreDifference}. " +
+            $"Which would change the total score to {score + pendingScoreDifference}. " +
+            "Ask the tablet operator what the intended operation was. ",
             pErrorLevel:Debugger.ErrorLevel.WARNING
         );
     }
